@@ -1,4 +1,4 @@
-"""价镜 PriceLens 核心逻辑测试（仅使用标准库 unittest，不依赖网络）。"""
+"""竞价 PriceLens 核心逻辑测试（仅使用标准库 unittest，不依赖网络）。"""
 
 from __future__ import annotations
 
@@ -307,6 +307,14 @@ class PipelineTests(unittest.TestCase):
         data, error = _validate_job_payload({"keyword": "无线耳机", "platforms": ["douyin", "jd"]})
         self.assertIsNone(error)
         self.assertEqual(data["platforms"], ["jd", "douyin"])
+
+        data, error = _validate_job_payload({
+            "keyword": "无线耳机",
+            "platforms": ["jd"],
+            "cookies": {"jd": " a=1 ", "douyin": "", "evil": "x", "taobao": 123},
+        })
+        self.assertIsNone(error)
+        self.assertEqual(data["cookies"], {"jd": "a=1"})
 
         self.assertIsNotNone(_validate_job_payload({"keyword": " ", "platforms": ["jd"]})[1])
         self.assertIsNotNone(_validate_job_payload({"keyword": "x" * 41, "platforms": ["jd"]})[1])

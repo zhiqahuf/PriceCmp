@@ -1,12 +1,13 @@
 """演示网页后端（标准库 http.server）。
 
 接口：
-  GET  /                      演示网页
-  GET  /static/<file>         静态资源
-  GET  /api/health            健康检查
-  GET  /api/bootstrap         初始化示例（内置 35 条原始 → 29 款结果的完整载荷）
-  POST /api/jobs              现场运行采集脚本（子进程执行 `python -m pricelens collect ... --format json`）
-  GET  /api/jobs/<id>?since=N 轮询任务日志与结果（增量返回日志）
+  GET  /                          比价工作台
+  GET  /static/<file>             静态资源
+  GET  /api/health                健康检查
+  GET  /api/bootstrap             初始化示例（内置 35 条原始 → 29 款结果的完整载荷）
+  POST /api/auth/validate         验证用户粘贴的平台 Cookie 是否可用
+  POST /api/jobs                  现场运行采集脚本（子进程执行 `python -m pricelens collect ... --format json`）
+  GET  /api/jobs/<id>?since=N     轮询任务日志与结果（增量返回日志）
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
 from .models import MODES, PLATFORM_META, PLATFORMS, SORT_LABELS, SORTS
-from .pipeline import collect
+from .pipeline import ENV_COOKIE_KEYS, collect
 from .utils import collapse_ws, now_iso
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -56,13 +57,14 @@ _MIME_TYPES = {
 
 
 class Job:
-    def __init__(self, *, keyword: str, platforms: list[str], mode: str, limit: int, sort: str):
+    def __init__(self, *, keyword: str, platforms: list[str], mode: str, limit: int, sort: str, cookies: dict[str, str] | None = None):
         self.id = uuid.uuid4().hex[:12]
         self.keyword = keyword
         self.platforms = platforms
         self.mode = mode
         self.limit = limit
         self.sort = sort
+        self.cookies = cookies or {}
         self.status = "running"
         self.progress = 0
         self.stage = "queue"
@@ -127,8 +129,8 @@ class JobManager:
             for job_id in [jid for jid, job in self.jobs.items() if job.status != "running" and (job.finished_at or job.created_at) < cutoff]:
                 self.jobs.pop(job_id, None)
 
-    def create(self, *, keyword: str, platforms: list[str], mode: str, limit: int, sort: str) -> Job:
-        job = Job(keyword=keyword, platforms=platforms, mode=mode, limit=limit, sort=sort)
+    def create(self, *, keyword: str, platforms: list[str], mode: str, limit: int, sort: str, cookies: dict[str, str] | None = None) -> Job:
+        job = Job(keyword=keyword, platforms=platforms, mode=mode, limit=limit, sort=sort, cookies=cookies)
         with self.lock:
             self.jobs[job.id] = job
         self.cleanup()
@@ -172,6 +174,10 @@ class JobManager:
         env["PYTHONUNBUFFERED"] = "1"
         existing_path = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = str(PROJECT_ROOT) + (os.pathsep + existing_path if existing_path else "")
+        for platform, cookie in job.cookies.items():
+            env_key = ENV_COOKIE_KEYS.get(platform)
+            if env_key and cookie:
+                env[env_key] = cookie
 
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         try:
@@ -355,7 +361,56 @@ def _validate_job_payload(body: Any) -> tuple[dict[str, Any] | None, str | None]
     sort = str(body.get("sort") or "price").strip().lower()
     if sort not in SORTS:
         sort = "price"
-    return {"keyword": keyword, "platforms": platforms, "mode": mode, "limit": limit, "sort": sort}, None
+    cookies: dict[str, str] = {}
+    raw_cookies = body.get("cookies")
+    if isinstance(raw_cookies, dict):
+        for item_key, item_val in raw_cookies.items():
+            key = str(item_key).strip().lower()
+            if key in PLATFORM_META and isinstance(item_val, str):
+                value = item_val.strip()
+                if value:
+                    cookies[key] = value[:16384]
+    return {"keyword": keyword, "platforms": platforms, "mode": mode, "limit": limit, "sort": sort, "cookies": cookies}, None
+
+
+def validate_platform_cookie(platform: str, cookie: str) -> dict[str, Any]:
+    """用用户提供的 Cookie 尝试一次最小实时请求，返回校验结果（不保存 Cookie）。"""
+    started = time.monotonic()
+    result = collect(
+        "无线耳机",
+        platforms=[platform],
+        mode="live",
+        limit=3,
+        pages=1,
+        timeout=6.0,
+        sort="price",
+        cookies={platform: cookie},
+        use_history_store=False,
+    )
+    status = result["adapter_status"][0]
+    products = result.get("products") or []
+    valid = status.get("status") == "live_ok" and bool(products)
+    if valid:
+        code = "ok"
+    elif status.get("error_code") == "empty":
+        code = "empty"
+    elif status.get("error_code") == "network":
+        code = "network"
+    elif status.get("status") == "blocked":
+        code = "blocked"
+    else:
+        code = "error"
+    return {
+        "platform": platform,
+        "valid": valid,
+        "status": code,
+        "message": f"登录态有效，已获取 {len(products)} 款商品" if valid else status.get("message", "验证失败"),
+        "http_status": status.get("http_status"),
+        "final_url": status.get("final_url"),
+        "item_count": len(products),
+        "sample_titles": [p.get("title", "") for p in products[:3]],
+        "elapsed_ms": status.get("elapsed_ms", int((time.monotonic() - started) * 1000)),
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -426,14 +481,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed = urlsplit(self.path)
-        if parsed.path != "/api/jobs":
+        if parsed.path not in ("/api/jobs", "/api/auth/validate"):
             self._send_error_json(HTTPStatus.NOT_FOUND, "接口不存在")
             return
         try:
             length = int(self.headers.get("Content-Length") or "0")
         except ValueError:
             length = 0
-        if length <= 0 or length > 64 * 1024:
+        if length <= 0 or length > 128 * 1024:
             self._send_error_json(HTTPStatus.BAD_REQUEST, "请求体为空或过大")
             return
         try:
@@ -441,6 +496,9 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(raw.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
             self._send_error_json(HTTPStatus.BAD_REQUEST, "请求体不是合法 JSON")
+            return
+        if parsed.path == "/api/auth/validate":
+            self._handle_validate(body)
             return
         data, error = _validate_job_payload(body)
         if error or data is None:
@@ -451,6 +509,28 @@ class Handler(BaseHTTPRequestHandler):
             return
         job = JOBS.create(**data)
         self._send_json({"ok": True, "job_id": job.id, "status": job.status}, HTTPStatus.ACCEPTED)
+
+    def _handle_validate(self, body: Any) -> None:
+        if not isinstance(body, dict):
+            self._send_error_json(HTTPStatus.BAD_REQUEST, "请求体必须是 JSON 对象")
+            return
+        platform = str(body.get("platform") or "").strip().lower()
+        cookie = str(body.get("cookie") or "").strip()
+        if platform not in PLATFORM_META:
+            self._send_error_json(HTTPStatus.BAD_REQUEST, "不支持的平台")
+            return
+        if not cookie:
+            self._send_error_json(HTTPStatus.BAD_REQUEST, "请粘贴 Cookie 后再验证")
+            return
+        if len(cookie) > 16384:
+            self._send_error_json(HTTPStatus.BAD_REQUEST, "Cookie 内容过长")
+            return
+        try:
+            payload = validate_platform_cookie(platform, cookie)
+        except Exception as exc:
+            self._send_error_json(HTTPStatus.INTERNAL_SERVER_ERROR, f"验证失败：{exc}")
+            return
+        self._send_json({"ok": True, **payload})
 
     def _serve_static(self, relative: str) -> None:
         try:
@@ -542,7 +622,7 @@ def run_server(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = T
     example = bootstrap["example"]["result"]
     meta = example["meta"]
     print("", flush=True)
-    print("  价镜 PriceLens 演示网页已启动", flush=True)
+    print("  竞价 PriceLens 演示网页已启动", flush=True)
     print(f"  访问地址：{url}", flush=True)
     print(f"  初始化示例：「{meta['keyword']}」 · {meta['total_raw']} 条原始数据 → {meta['total_clean']} 款有效商品（演示数据）", flush=True)
     print("  输入关键词后，网页会现场以子进程运行 CLI 脚本并返回结果。按 Ctrl+C 停止服务。", flush=True)

@@ -240,7 +240,7 @@ def render_terminal_report(result: dict[str, Any], *, color: bool = False, show_
     lines: list[str] = []
 
     lines.append(
-        pal.paint("价镜 PriceLens", BOLD, TEAL)
+        pal.paint("竞价 PriceLens", BOLD, TEAL)
         + pal.dim("  /  ")
         + pal.bold(f"关键词「{meta['keyword']}」")
     )
@@ -296,7 +296,7 @@ def render_terminal_report(result: dict[str, Any], *, color: bool = False, show_
             if s.get("suggestion"):
                 lines.extend(wrap_display(f"建议：{s['suggestion']}", width, "  ", "  "))
         lines.append("")
-        lines.append(pal.dim(f"价镜 PriceLens v{__version__} · 未获得有效商品数据，退出码 2。"))
+        lines.append(pal.dim(f"竞价 PriceLens v{__version__} · 未获得有效商品数据，退出码 2。"))
         return "\n".join(lines)
 
     # ---- 性价比推荐 ----
@@ -445,7 +445,7 @@ def render_terminal_report(result: dict[str, Any], *, color: bool = False, show_
         lines.extend(table[1:])
         lines.append("")
 
-    lines.append(pal.dim(f"价镜 PriceLens v{__version__} · 仅用于学习研究，请遵守平台规则与 robots 协议；演示数据为合成样本，不代表真实报价。"))
+    lines.append(pal.dim(f"竞价 PriceLens v{__version__} · 仅用于学习研究，请遵守平台规则与 robots 协议；演示数据为合成样本，不代表真实报价。"))
     return "\n".join(lines)
 
 
@@ -589,7 +589,7 @@ def cmd_batch(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     use_color = _use_color(args.no_color)
 
-    print(f"价镜 PriceLens · 批量采集 {len(keywords)} 个关键词 · 输出目录 {out_dir}")
+    print(f"竞价 PriceLens · 批量采集 {len(keywords)} 个关键词 · 输出目录 {out_dir}")
     items: list[dict] = []
     summary_rows: list[list[str]] = []
     any_data = False
@@ -661,7 +661,7 @@ def cmd_batch(args: argparse.Namespace) -> int:
 
     summary = {
         "generated_at": now_iso(),
-        "tool": "价镜 PriceLens",
+        "tool": "竞价 PriceLens",
         "version": __version__,
         "mode": args.mode,
         "platforms": platforms,
@@ -702,7 +702,7 @@ def cmd_batch(args: argparse.Namespace) -> int:
 def cmd_web(args: argparse.Namespace) -> int:
     from .web import run_server
 
-    print(f"价镜 PriceLens 演示网页启动中…  http://{args.host}:{args.port}")
+    print(f"竞价 PriceLens 演示网页启动中…  http://{args.host}:{args.port}")
     try:
         run_server(host=args.host, port=args.port, open_browser=not args.no_browser)
     except OSError as exc:
@@ -746,11 +746,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser = argparse.ArgumentParser(
         prog="pricelens",
-        description="价镜 PriceLens —— 电商商品价格自动化采集、清洗、对比与可视化工具。",
+        description="竞价 PriceLens —— 电商商品价格自动化采集、清洗、对比与可视化工具。",
         epilog=epilog,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"价镜 PriceLens {__version__}")
+    parser.add_argument("--version", action="version", version=f"竞价 PriceLens {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_collect = sub.add_parser(

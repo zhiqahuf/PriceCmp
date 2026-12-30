@@ -1,4 +1,4 @@
-/* 价镜 PriceLens · 演示网页交互逻辑 */
+/* 竞价 PriceLens · 演示网页交互逻辑 */
 (function () {
   'use strict';
 
@@ -53,6 +53,13 @@
   const QUICK_FALLBACK = ['无线耳机', '机械键盘', '防晒霜', '咖啡豆', '电动牙刷'];
   const RUN_STEPS = ['采集数据', '清洗去重', '评分推荐', '生成图表'];
   const CSV_HEADERS = ['排名', '平台', '商品名称', '店铺', '到手价(元)', '原价(元)', '折扣(%)', '销量', '销量口径', '店铺评分', '性价比分', '推荐标签', '商品标签', '近30天最低价(元)', '30天最高价(元)', '数据来源', '商品链接'];
+  const COOKIE_STORE_KEY = 'pricelens.cookies.v1';
+  const LOGIN_URLS = {
+    jd: 'https://plogin.m.jd.com/login/login',
+    taobao: 'https://login.taobao.com/member/login.jhtml',
+    pdd: 'https://mobile.yangkeduo.com/login.html',
+    douyin: 'https://www.douyin.com/',
+  };
 
   const ICON_PATHS = {
     lens: '<circle cx="12" cy="12" r="5.2"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
@@ -117,6 +124,7 @@
     modalKind: null,
     modalTab: null,
     modalContent: null,
+    cookies: {},
   };
 
   let lastFocused = null;
@@ -289,6 +297,7 @@
     toastEl = $('#toast');
 
     hydrateIcons();
+    state.cookies = loadCookieStore();
     bindStaticEvents();
     switchView('workspace', false);
 
@@ -305,6 +314,7 @@
       if (inputEl) inputEl.value = state.keyword;
       renderControls();
       updateClearButton();
+      updateLoginBadge();
       if (data.example && data.example.result) {
         applyResult(data.example.result, { initial: true });
       } else {
@@ -319,7 +329,178 @@
       if (inputEl) inputEl.value = state.keyword;
       renderControls();
       updateClearButton();
+      updateLoginBadge();
       renderBootstrapError(err);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 平台登录（Cookie 保存在本机浏览器 localStorage）
+  // ---------------------------------------------------------------------------
+
+  function loadCookieStore() {
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(COOKIE_STORE_KEY) || '{}');
+      const out = {};
+      if (!raw || typeof raw !== 'object') return out;
+      Object.keys(PLATFORM).forEach((id) => {
+        const item = raw[id];
+        if (item && typeof item.cookie === 'string' && item.cookie.trim()) {
+          out[id] = {
+            cookie: item.cookie.trim(),
+            valid: typeof item.valid === 'boolean' ? item.valid : null,
+            status: typeof item.status === 'string' ? item.status : '',
+            message: typeof item.message === 'string' ? item.message : '',
+            updated_at: typeof item.updated_at === 'string' ? item.updated_at : '',
+          };
+        }
+      });
+      return out;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function persistCookies() {
+    try {
+      window.localStorage.setItem(COOKIE_STORE_KEY, JSON.stringify(state.cookies || {}));
+    } catch (e) { /* 隐私模式等场景下忽略 */ }
+  }
+
+  function savedCookieCount() {
+    return Object.keys(PLATFORM).filter((id) => state.cookies[id] && state.cookies[id].cookie).length;
+  }
+
+  function updateLoginBadge() {
+    const count = savedCookieCount();
+    const badge = $('#login-count');
+    if (badge) badge.textContent = count + '/' + Object.keys(PLATFORM).length;
+    const btn = $('#login-open');
+    if (btn) btn.classList.toggle('has-login', count > 0);
+  }
+
+  function loginTimeLabel() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function renderLoginContent() {
+    const platforms = (state.options && state.options.platforms) || defaultOptions().platforms;
+    const cards = platforms.map((p) => {
+      const entry = state.cookies[p.id];
+      const saved = !!(entry && entry.cookie);
+      let stateHtml = '<span class="login-state">未登录</span>';
+      if (saved) {
+        if (entry.valid === true) stateHtml = '<span class="login-state is-ok">已登录 · 验证有效</span>';
+        else if (entry.valid === false) stateHtml = '<span class="login-state is-warn">已保存 · 校验未通过</span>';
+        else stateHtml = '<span class="login-state">已保存 · 待验证</span>';
+      }
+      const meta = saved
+        ? '<div class="login-meta">Cookie 长度 ' + entry.cookie.length + (entry.updated_at ? ' · ' + esc(entry.updated_at) : '') + '</div>' +
+          (entry.message ? '<div class="login-msg' + (entry.valid === false ? ' is-warn' : '') + '">' + esc(entry.message) + '</div>' : '')
+        : '';
+      return '<section class="login-card" data-platform="' + esc(p.id) + '" style="--p-color:' + esc(p.color) + '">' +
+        '<div class="login-card-head">' +
+          '<div class="login-name"><i class="pdot"></i>' + esc(p.label) + '</div>' +
+          stateHtml +
+        '</div>' +
+        '<div class="login-actions">' +
+          '<a class="btn btn-ghost btn-sm" href="' + esc(LOGIN_URLS[p.id] || '#') + '" target="_blank" rel="noopener noreferrer">' + icon('external') + '打开官方登录页</a>' +
+          (saved ? '<button type="button" class="btn btn-ghost btn-sm" data-action="login-clear" data-platform="' + esc(p.id) + '">退出登录</button>' : '') +
+        '</div>' +
+        '<textarea class="cookie-input" rows="2" placeholder="登录后从浏览器复制 Cookie 粘贴到这里" aria-label="' + esc(p.label) + ' Cookie" spellcheck="false" autocomplete="off"></textarea>' +
+        '<div class="login-actions">' +
+          '<button type="button" class="btn btn-dark btn-sm" data-action="login-save" data-platform="' + esc(p.id) + '">保存并验证</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-action="login-validate" data-platform="' + esc(p.id) + '">仅验证</button>' +
+        '</div>' +
+        meta +
+      '</section>';
+    }).join('');
+    return {
+      title: '平台登录',
+      subtitle: '在官方页面登录后复制 Cookie，粘贴保存即可使用实时采集',
+      body: '<div class="login-list">' + cards + '</div>' +
+        '<p class="login-note">Cookie 仅保存在本机浏览器，采集与验证时随请求发送给本服务使用，服务端不会保存。</p>',
+      size: 'wide',
+    };
+  }
+
+  function openLoginModal() {
+    state.modalKind = 'login';
+    showModalContent(renderLoginContent());
+  }
+
+  function setLoginCardBusy(card, busy, text) {
+    if (!card) return;
+    card.classList.toggle('is-busy', !!busy);
+    $$('button, textarea', card).forEach((el) => { el.disabled = !!busy; });
+    if (busy && text) {
+      const st = $('.login-state', card);
+      if (st) {
+        st.className = 'login-state is-busy';
+        st.textContent = text;
+      }
+    }
+  }
+
+  async function validatePlatformCookie(platform, cookie) {
+    const resp = await fetch('/api/auth/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform, cookie }),
+    });
+    let data = null;
+    try { data = await resp.json(); } catch (e) { data = null; }
+    if (!resp.ok || !data || !data.ok) throw new Error((data && data.error) || ('验证接口异常（HTTP ' + resp.status + '）'));
+    return data;
+  }
+
+  async function handleLoginAction(btn, action) {
+    const platform = btn.dataset.platform;
+    const card = btn.closest('.login-card');
+    const textarea = card ? $('.cookie-input', card) : null;
+    if (action === 'login-clear') {
+      delete state.cookies[platform];
+      persistCookies();
+      updateLoginBadge();
+      refreshModal();
+      showToast('已退出' + platformLabel(platform), 'ok');
+      return;
+    }
+    const stored = state.cookies[platform] && state.cookies[platform].cookie ? state.cookies[platform].cookie : '';
+    const typed = textarea ? textarea.value.trim() : '';
+    const cookie = typed || stored;
+    if (!cookie) {
+      showToast('请先粘贴 ' + platformLabel(platform) + ' Cookie', 'warn');
+      if (textarea) textarea.focus();
+      return;
+    }
+    const shouldSave = action === 'login-save';
+    setLoginCardBusy(card, true, '正在验证登录态…');
+    try {
+      const data = await validatePlatformCookie(platform, cookie);
+      if (shouldSave || !stored) {
+        state.cookies[platform] = {
+          cookie,
+          valid: !!data.valid,
+          status: data.status || '',
+          message: data.message || '',
+          updated_at: loginTimeLabel(),
+        };
+      } else {
+        state.cookies[platform].valid = !!data.valid;
+        state.cookies[platform].status = data.status || '';
+        state.cookies[platform].message = data.message || '';
+        state.cookies[platform].updated_at = loginTimeLabel();
+      }
+      persistCookies();
+      updateLoginBadge();
+      refreshModal();
+      showToast(data.valid ? (platformLabel(platform) + ' 登录态有效') : (platformLabel(platform) + '：' + (data.message || '校验未通过')), data.valid ? 'ok' : 'warn');
+    } catch (err) {
+      setLoginCardBusy(card, false);
+      showToast('验证失败：' + (err && err.message ? err.message : '网络错误'), 'warn');
     }
   }
 
@@ -1243,6 +1424,7 @@
     if (state.modalKind === 'sample') showModalContent(renderSampleContent());
     else if (state.modalKind === 'compare') showModalContent(renderCompareContent());
     else if (state.modalKind === 'model') showModalContent(renderModelContent());
+    else if (state.modalKind === 'login') showModalContent(renderLoginContent());
   }
 
   function openSampleModal(tab) {
@@ -1281,7 +1463,7 @@
         '<td>' + esc(originLong(r.origin)) + '</td>' +
       '</tr>';
     }).join('');
-    return '<p class="sample-explain">这是采集器返回的<b>清洗前原始记录</b>（每平台 4 条，共 ' + raw.length + ' 条样本；本次原始记录共 ' + meta.total_raw + ' 条）。原始字段刻意保留脏格式：价格带货币符号、销量为「万+」文本、评分可能是百分比好评、标题夹杂营销词。</p>' +
+    return '<p class="sample-explain">清洗前原始记录（每平台 4 条，共 ' + raw.length + ' 条样本；本次原始记录共 ' + meta.total_raw + ' 条）。</p>' +
       '<div class="summary-chips">' +
         '<span class="stat-chip">原始记录 <b>' + meta.total_raw + '</b></span>' +
         '<span class="stat-chip">有效商品 <b>' + meta.total_clean + '</b></span>' +
@@ -1327,7 +1509,7 @@
         '<td>' + esc(originLong(p.origin)) + '</td>' +
       '</tr>';
     }).join('');
-    return '<p class="sample-explain">清洗器完成<b>字段规范化、有效性校验与双层去重</b>后得到可对比结果。价格统一为 2 位小数、销量统一为整数、评分统一为 5 分制；同平台同 ID 精确去重，标题指纹一致且价差 ≤ 3% 模糊去重。</p>' +
+    return '<p class="sample-explain">字段规范化、有效性校验与去重后的结果。</p>' +
       '<div class="summary-chips">' +
         '<span class="stat-chip">原始 <b>' + report.raw_count + '</b></span>' +
         '<span class="stat-chip">有效记录 <b>' + report.valid_count + '</b></span>' +
@@ -1361,7 +1543,7 @@
         : '';
       let suggestion = '';
       if (s.status === 'demo') {
-        suggestion = '<div class="diag-suggestion"><b>说明：</b>演示模式不发起网络请求；该来源为内置合成样本，用于展示完整流程，不代表真实报价。</div>';
+        suggestion = '<div class="diag-suggestion"><b>说明：</b>演示模式合成样本，不代表真实报价。</div>';
       } else if (s.suggestion) {
         suggestion = '<div class="diag-suggestion"><b>合规建议：</b>' + esc(s.suggestion) + '</div>';
       }
@@ -1383,7 +1565,7 @@
         '<span class="stat-chip">脚本版本 <b>v' + esc(meta.version || '1.0.0') + '</b></span>' +
       '</div>' +
       '<div class="diag-list">' + (cards || '<div class="report-item"><span class="r-tag tag-warn">提示</span><div class="r-main">暂无采集诊断信息。</div></div>') + '</div>' +
-      '<p class="sample-explain" style="margin-top:12px">实时模式会并发请求各平台公开搜索页；若平台要求登录或触发风控（如京东 risk_handler、淘宝 x5sec、拼多多登录页、抖音前端壳与接口签名校验），工具不会绕过验证，而是记录原因并按模式策略回退或跳过。可在合规前提下通过环境变量（<code>PRICELENS_JD_COOKIE</code> / <code>PRICELENS_TAOBAO_COOKIE</code> / <code>PRICELENS_PDD_COOKIE</code> / <code>PRICELENS_DOUYIN_COOKIE</code>）或 <code>--cookies</code> 文件提供登录态。</p>';
+      '<p class="sample-explain" style="margin-top:12px">实时采集需先在「平台登录」完成登录；被拦截时会记录原因并按模式回退或跳过。</p>';
   }
 
   function renderSampleContent(result) {
@@ -1499,7 +1681,7 @@
       '<div class="cmp-row"><div class="cmp-label cmp-head-label">对比项</div>' + headCells + '</div>' +
       rows +
     '</div></div>' +
-    '<p class="cmp-foot-note">绿色高亮表示当前对比项中的最优值。并排对比最多选择 3 款商品；演示条目链接跳转到对应平台搜索页，实时条目链接指向解析到的商品地址。</p>';
+    '<p class="cmp-foot-note">绿色高亮为当前对比项最优值。</p>';
     return { title: '商品并排对比', subtitle: '已选 ' + cols + ' 款 · 绿色高亮为该项最优', body, size: 'wide' };
   }
 
@@ -1515,21 +1697,21 @@
       '<div class="mw-row" style="--w:' + pct + '%;--wc:' + color + '"><span class="mw-name">' + name + '</span><span class="mw-track"><i></i></span><span class="mw-val">' + pct + '%</span><span class="mw-desc">' + esc(desc) + '</span></div>'
     ).join('');
     const roles = [
-      ['best_value', '综合分最高的一款，作为主推荐位展示，并自动生成推荐理由。'],
-      ['low_price', '在评分 ≥ 4.5 且销量不低于中位数的商品中，到手价最低的一款，过滤“低价低质”。'],
-      ['top_rated', '评分最高一档中，综合性价比分最高的一款，兼顾口碑与价格。'],
-      ['best_seller', '同组销量最高的一款；四个角色互斥且同型号只占一个推荐位。'],
+      ['best_value', '综合分最高。'],
+      ['low_price', '评分 ≥ 4.5 且销量不低于中位数的商品中，到手价最低。'],
+      ['top_rated', '评分最高一档中，综合分最高。'],
+      ['best_seller', '同组销量最高。'],
     ];
     const roleHtml = roles.map(([role, desc]) => {
       const rs = ROLE_STYLE[role];
       return '<div class="model-role"><span class="role-ico" style="--role-color:' + rs.color + ';--role-soft:' + rs.soft + '">' + icon(rs.icon) + '</span><div><b>' + esc(rs.label) + '</b>' + esc(desc) + '</div></div>';
     }).join('');
-    const body = '<p class="model-intro">性价比分用于<b>同一关键词、同一批结果内部</b>的相对比较，不代表绝对质量结论。综合分越高，表示在价格、销量、口碑、折扣与近期低位之间越均衡。</p>' +
+    const body = '<p class="model-intro">性价比分仅用于同一关键词、同一批结果内部的相对比较。</p>' +
       '<div class="model-formula">value_score = 100 × (0.34 × price + 0.22 × sales + 0.26 × rating + 0.10 × deal + 0.08 × low)</div>' +
       '<div class="model-weights">' + wHtml + '</div>' +
       '<div class="subhead">推荐角色规则 <span class="count">同型号去重</span></div>' +
       '<div class="model-roles">' + roleHtml + '</div>' +
-      '<p class="cmp-foot-note">推荐位按“性价比首选 → 低价优选 → 口碑之选 → 销量爆款”顺序选出，已入选型号不再参与后续角色，避免同款跨平台重复占位。属性标签（近30天低价 / 直降幅度 / 高评分 / 10万+ 热销）独立于推荐位，按规则自动附加。</p>';
+      '<p class="cmp-foot-note">推荐位顺序：性价比首选 → 低价优选 → 口碑之选 → 销量爆款；已入选型号不再参与后续角色。</p>';
     return { title: '性价比评分模型', subtitle: '五维加权 · 角色互斥 · 同型号只占一个推荐位', body, size: 'narrow' };
   }
 
@@ -1809,6 +1991,11 @@
       syncControlStates();
     }
     const mode = state.mode;
+    if (mode !== 'demo' && !platforms.some((p) => state.cookies[p] && state.cookies[p].cookie)) {
+      showSearchError('请先点击右上角「平台登录」，完成至少一个平台的登录后再使用实时采集');
+      openLoginModal();
+      return;
+    }
     hideSearchError();
     if (inputEl) inputEl.value = raw;
     updateClearButton();
@@ -1834,10 +2021,16 @@
     openRunPanel(raw, platforms, mode);
     tickRunPanel();
     try {
+      const cookies = {};
+      if (mode !== 'demo') {
+        platforms.forEach((p) => {
+          if (state.cookies[p] && state.cookies[p].cookie) cookies[p] = state.cookies[p].cookie;
+        });
+      }
       const resp = await fetch('/api/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ keyword: raw, platforms, mode, limit: (state.options && state.options.default_limit) || 12, sort: 'price' }),
+        body: JSON.stringify({ keyword: raw, platforms, mode, limit: (state.options && state.options.default_limit) || 12, sort: 'price', cookies }),
       });
       let data = null;
       try { data = await resp.json(); } catch (e) { data = null; }
@@ -1943,6 +2136,11 @@
       });
     }
 
+    const loginBtn = $('#login-open');
+    if (loginBtn) {
+      loginBtn.addEventListener('click', () => openLoginModal());
+    }
+
     resultsEl.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
@@ -2008,6 +2206,15 @@
       if (tabBtn) {
         state.modalTab = tabBtn.dataset.tab || 'raw';
         refreshModal();
+        return;
+      }
+      const actionBtn = e.target.closest('[data-action]');
+      if (actionBtn) {
+        const action = actionBtn.dataset.action;
+        if (action === 'login-save' || action === 'login-validate' || action === 'login-clear') {
+          e.preventDefault();
+          handleLoginAction(actionBtn, action);
+        }
       }
     });
 

@@ -1,13 +1,14 @@
-# agent.md — 价镜 PriceLens 开发指南（面向后续 Agent）
+# agent.md — 竞价 PriceLens 开发指南（面向后续 Agent）
 
 本文件帮助后续接手的 Agent 快速理解项目结构、关键约定与改动路径。开始修改前请先读完本文件与 `README.md`。
 
 ## 1. 项目速览
 
-- **仓库名**：`PriceCmp`（GitHub: `zhiqahuf/PriceCmp`）；**产品名**：价镜 PriceLens；**Python 包名 / CLI 名**：`pricelens`。
-- **定位**：电商商品价格自动化采集与对比工具，包含零依赖 CLI（`collect` / `batch` / `web`）与本地演示网页。
-- **技术栈**：Python 3.10+ 标准库（无第三方运行时依赖）；前端原生 HTML / CSS / JS + 手写 SVG 图表（无构建、无 CDN、CSP `script-src 'self'`）。
-- **测试**：`tests/test_pricelens.py`（标准库 `unittest`，不联网）。
+- **仓库名**：`PriceCmp`（GitHub: `zhiqahuf/PriceCmp`）；**产品名**：竞价 PriceLens；**Python 包名 / CLI 名**：`pricelens`；**Node 服务目录**：`server/`。
+- **定位**：电商商品价格自动化采集与对比个人工具，包含零依赖 CLI（`collect` / `batch` / `web`）、手机优先单页前端（含四平台登录）、以及可部署到站点托管的 Node.js 20 单服务版。
+- **技术栈**：Python 3.10+ 标准库；Node.js ≥ 20 标准库（`server/`，零第三方依赖）；前端原生 HTML / CSS / JS + 手写 SVG 图表（无构建、无 CDN、CSP `script-src 'self'`）。
+- **测试**：`tests/test_pricelens.py`（18 个 Python `unittest`）+ `server/test/server.test.mjs`（5 个 `node:test`），均不联网。
+- **登录**：右上角「平台登录」→ 官方登录页自行登录 → 粘贴 Cookie 保存并校验（`POST /api/auth/validate`）；Cookie 存浏览器 `localStorage`，服务端不保存；实时采集（智能/实时）至少需登录一个平台，演示模式无需登录。
 - **默认目录**：仓库根目录下的 `pricelens/` 为代码包，`pricelens/static/` 为网页静态资源，`data/` 与 `reports/` 是运行产物（已 `.gitignore`）。
 - **重要事实**：当前普通网络环境下京东 / 淘宝 / 拼多多 / 抖音实时搜索均会被登录或风控拦截（抖音商城 H5 搜索页仅返回前端渲染壳，抖音站内搜索页返回反爬 JS 挑战页）；默认 `auto` 模式会回退到内置演示数据并明确标记。不要试图绕过验证码、签名或风控；不要把演示数据伪装成实时结果。
 
@@ -28,6 +29,10 @@ python -m pricelens batch "无线耳机" "机械键盘" --mode demo --out report
 
 # 演示网页（端口可能被占用，以终端打印为准；开发时加 --no-browser）
 python -m pricelens web --no-browser --port 8765
+
+# Node.js 20 服务版（线上部署 / 本机；默认 0.0.0.0:8000）
+$env:PORT = "8000" ; node server/server.mjs
+node --test server/test/server.test.mjs
 ```
 
 - 网页机器验证：可用无头 Chrome + CDP（`websocket-client` 仅用于本地开发验证，不是运行时依赖）检查 DOM 计数、计算样式、`scrollWidth/clientWidth`、控制台错误与交互；**不要生成截图**（用户偏好以可复现的客观证据验证）。
@@ -48,11 +53,13 @@ python -m pricelens web --no-browser --port 8765
 | `pricelens/analyzer.py` | 评分、推荐角色、平台对比、洞察、趋势序列、排序与 `rank` | `_rec_snapshot` 字段被前端直接使用；新增字段同步前端与测试 |
 | `pricelens/exporter.py` | CSV 文本（列与前端 `app.js` 的 `CSV_HEADERS` 保持一致） | 改列时两处一起改 |
 | `pricelens/cli.py` | `collect` / `batch` / `web`、终端报告、ANSI 颜色、CJK 宽度换行 | `--progress` 必须写 `stderr`；`--format json/csv` 时 `stdout` 只能有纯结果；退出码见 README |
-| `pricelens/web.py` | HTTP 服务、`/api/bootstrap`、`/api/jobs`（子进程运行 CLI）、增量日志、端口探测与独占绑定 | 子进程使用参数列表（禁止 `shell=True`）；响应载荷与 CLI JSON 完全一致 |
-| `pricelens/static/index.html` | 工作台 + “架构与方案”静态视图 + 弹窗骨架 | 静态图标用 `data-icon` 占位，由 `hydrateIcons()` 注入 |
-| `pricelens/static/styles.css` | 全部样式与响应式 | 设计变量在 `:root`；卡片圆角 22–30px；断点 1120 / 1040 / 820 / 700 / 560 |
-| `pricelens/static/app.js` | 状态、渲染、SVG 趋势图与悬停、对比、弹窗、导出、任务轮询 | 事件委托挂在稳定的 `#results` / `#compare-dock` / `#modal-root` 上；重新 `innerHTML` 后不需要重新绑定 |
-| `tests/test_pricelens.py` | 18 个单测（解析器、清洗、去重、示例数据、推荐、趋势、导出、参数校验） | 改示例数据计数或推荐结果时同步更新断言 |
+| `pricelens/web.py` | HTTP 服务、`/api/bootstrap`、`/api/auth/validate`、`/api/jobs`（子进程运行 CLI，Cookie 写入子进程环境变量）、增量日志、端口探测与独占绑定 | 子进程使用参数列表（禁止 `shell=True`）；任务快照不得返回 Cookie；响应载荷与 CLI JSON 完全一致 |
+| `pricelens/static/index.html` | 手机优先单页工作台 + 平台登录弹窗骨架（无架构说明页） | 顶部右侧为 `#login-open`；静态图标用 `data-icon` 占位，由 `hydrateIcons()` 注入 |
+| `pricelens/static/styles.css` | 全部样式与响应式；文件末尾为「个人工具 · 平台登录与手机优先样式」 | 设计变量在 `:root`；卡片圆角 22–30px；手机断点 820 / 640 |
+| `pricelens/static/app.js` | 状态、平台登录 Cookie（`localStorage` 键 `pricelens.cookies.v1`）、渲染、SVG 趋势图与悬停、对比、弹窗、导出、任务轮询 | 事件委托挂在 `#results` / `#compare-dock` / `#modal-root` 上；登录动作通过 `data-action="login-*"` 委托；实时采集前检查已选平台是否有 Cookie |
+| `server/server.mjs` + `server/lib/*.mjs` | Node.js 20 单服务版：静态文件 + health/bootstrap/auth validate/jobs；移植清洗、演示、分析、四平台适配器与流水线 | 与 Python 结果载荷、示例数据计数和推荐结果保持一致；无第三方依赖；不写磁盘（任务仅存内存）；运行时只监听 `PORT` 与 `0.0.0.0` |
+| `tests/test_pricelens.py` | 18 个单测（解析器、清洗、去重、示例数据、推荐、趋势、导出、参数校验、Cookie 校验参数） | 改示例数据计数或推荐结果时同步更新断言 |
+| `server/test/server.test.mjs` | 5 个 `node:test`（清洗、四平台解析、精选/通用演示数据、参数校验、HTTP 接口与演示任务） | Node 版改逻辑时同步更新 |
 
 ## 4. 结果载荷（前后端契约）
 
@@ -78,12 +85,14 @@ python -m pricelens web --no-browser --port 8765
 6. **评分模型同步**（当前权重 34 / 22 / 26 / 10 / 8，评分分项 `(rating-4.2)/0.8`，缺失 0.55）必须同时改：
    - `pricelens/models.py::VALUE_WEIGHTS`
    - `pricelens/analyzer.py::_score_products`
-   - `pricelens/static/index.html` “架构与方案”权重条与公式
+   - `server/lib/models.mjs` 与 `server/lib/analyzer.mjs`
    - `pricelens/static/app.js::renderModelContent` 与权重、公式文案
    - `README.md` 模型章节；并跑单测（`test_recommendation_roles_and_model_dedup` 等）。
 7. **清洗口径**：价格 / 销量 / 评分解析与去重要保持单测覆盖；`parse_rating` 仅对带 `%` 或“好评”的文本做 `/20` 换算，裸数字 >5 视为无效（避免把 9.9 误判为 0.5）。
 8. **前端文案中文**；视觉保持 iOS 风格（连续大圆角、玻璃质感、克制配色、对齐一致），不添加多余装饰标签；关键操作使用 Toast / 弹窗反馈。
-9. **响应式不回归**：至少检查 1440 / 1024 / 768 / 390 宽度下 `document.documentElement.scrollWidth <= clientWidth`；表格、流程图、对比弹窗、样本表允许各自容器内横向滚动。
+9. **手机优先不回归**：至少检查 390 / 360 宽度下 `document.documentElement.scrollWidth <= clientWidth`；平台按钮四列等宽、模式三列、登录弹窗单列、按钮高度 ≥ 40px；表格、对比弹窗、样本表允许各自容器内横向滚动。
+10. **登录与隐私**：Cookie 只保存在浏览器 `localStorage`（`pricelens.cookies.v1`），服务端不落盘、不写日志、不在 `/api/jobs/<id>` 响应中返回；前端实时采集（`mode !== "demo"`）必须至少有一个已选平台保存了 Cookie，否则提示并打开登录弹窗；演示模式无需登录。官方登录页链接集中在 `app.js::LOGIN_URLS`。
+11. **双后端同步**：修改清洗、评分、演示数据、适配器或接口时，Python（`pricelens/`）与 Node（`server/lib/`、`server/server.mjs`）都要同步，并保证精选示例 35 条原始 → 29 款、4 个推荐位一致（Node 移植了 Python MT19937 以保持走势与分数可复现）。
 
 ## 6. 常见开发任务
 
@@ -102,16 +111,18 @@ python -m pricelens web --no-browser --port 8765
 - 趋势图在 `paintTrendChart()`：SVG `viewBox` 宽度动态取容器像素宽（300–900），高度 252（窄屏）/ 318，**不要再硬编码 760 宽**，否则移动端 11px 坐标文字会被等比缩小到不可读。窗口 resize 有 180ms 防抖重绘；悬停使用透明 `#trend-hover-capture` 与 `#trend-tooltip`。
 - 图例最多 4 个商品；`trendSelected` 初始取 `price_trend.default_series_ids`（3 个）；「平台均价」模式使用平台品牌色。
 - `renderTableSection()` 每次过滤 / 排序 / 展开都会替换 `#table-section` 的 `outerHTML`；勾选对比只就地更新 `.is-selected` / `aria-checked` 与底部 dock。
-- 弹窗统一走 `showModalContent()` / `refreshModal()`；样本弹窗三个 tab：`raw / clean / diagnose`；对比弹窗依赖 `state.compareIds`（2–3 个）。
+- 弹窗统一走 `showModalContent()` / `refreshModal()`；弹窗类型：`sample`（`raw / clean / diagnose` 三个 tab）、`compare`（依赖 `state.compareIds` 2–3 个）、`model`、`login`（平台登录）。登录卡片按钮的 `data-action` 为 `login-save` / `login-validate` / `login-clear`，在 `#modal-root` 上委托处理。
 - 导出 CSV 的列顺序在 `app.js::CSV_HEADERS` 与 `exporter.CSV_COLUMNS` 两边保持一致；CSV 带 BOM，JSON 用 `JSON.stringify(result, null, 2)`。
-- 改样式时优先复用 `:root` 变量和现有类；新增交互后同步检查移动端布局（`@media` 断点见 `styles.css` 末尾）。
+- 改样式时优先复用 `:root` 变量和现有类；新增交互后同步检查手机端布局（`styles.css` 末尾有「个人工具 · 平台登录与手机优先样式」，断点 820 / 640）。架构说明页已删除，不要再加回长说明文案。
 
 ### D. Web 服务与任务
-- `POST /api/jobs` 校验：关键词 1–40 字符、平台非空且合法、模式 `auto/demo/live`、`limit` 1–30、`sort` 合法；最多 3 个运行中任务；任务保留内存中最近 60 个 / 2 小时。
-- 子进程命令固定为：`python -m pricelens collect <kw> --platforms ... --mode ... --limit ... --pages 1 --sort ... --format json --progress --no-color`；`stdout` 是 JSON，`stderr` 是 `[ pct%] 日志`，由 `_PROGRESS_RE` 解析。
+- `POST /api/jobs` 校验：关键词 1–40 字符、平台非空且合法、模式 `auto/demo/live`、`limit` 1–30、`sort` 合法、`cookies`（可选 `{平台: Cookie}` 映射，≤16KB/平台，仅保留合法平台键）；最多 3 个运行中任务；任务保留内存中最近 60 个 / 2 小时。响应不返回 Cookie。
+- `POST /api/auth/validate`：`{platform, cookie}` → 调用一次最小实时请求（`limit=3`, `mode=live`, 单平台）返回 `{valid, status, message, http_status, final_url, item_count, sample_titles, elapsed_ms}`；Python 版在 `web.py::validate_platform_cookie`，Node 版在 `server/lib/pipeline.mjs::validatePlatform`。
+- Python 子进程命令固定为：`python -m pricelens collect <kw> --platforms ... --mode ... --limit ... --pages 1 --sort ... --format json --progress --no-color`；`stdout` 是 JSON，`stderr` 是 `[ pct%] 日志`，由 `_PROGRESS_RE` 解析；任务 Cookie 通过 `ENV_COOKIE_KEYS` 对应的环境变量传入子进程。
+- Node 版 `server/server.mjs` 用内存任务表（同样的 `/api/jobs` 快照结构），进程内直接调用 `lib/pipeline.mjs::collect`；静态文件目录优先 `server/static`（部署构建产物），本地回退 `../pricelens/static`；读取 `PORT`（默认 `8000`）并绑定 `0.0.0.0`；不写磁盘。
 - 前端轮询 `/api/jobs/<id>?since=N`，维护 `job.since` 增量追加日志；任务完成前至少有 900ms（demo）/ 1100ms 的最短展示时间，保证进度与倒计时可见。
-- 端口被占用会自动 +1 尝试 20 次；`PriceLensHTTPServer` 在 Windows 下设置 `SO_EXCLUSIVEADDRUSE` 并预探测，避免多进程共用端口。
-- 静态文件响应 `Cache-Control: no-store`，修改前端文件无需重启服务；修改 Python 代码需要重启 Web 服务（子进程任务每次会重新加载 CLI 代码）。
+- 端口被占用会自动 +1 尝试 20 次（Python 版）；`PriceLensHTTPServer` 在 Windows 下设置 `SO_EXCLUSIVEADDRUSE` 并预探测，避免多进程共用端口。
+- 静态文件响应 `Cache-Control: no-store`，修改前端文件无需重启服务；修改 Python 代码需要重启 Web 服务（子进程任务每次会重新加载 CLI 代码），修改 Node 代码需要重启 Node 服务。
 
 ## 7. 提交前验证清单
 
@@ -119,31 +130,35 @@ python -m pricelens web --no-browser --port 8765
 python -m unittest discover -s tests -v          # 18 tests OK
 python -m compileall -q pricelens
 node --check pricelens/static/app.js
+node --test server/test/server.test.mjs           # 5 tests OK
 python -m pricelens collect "无线耳机" --mode demo
 python -m pricelens collect "无线耳机" --format json | python -c "import sys,json; d=json.load(sys.stdin); print(d['meta']['total_clean'], len(d['products']))"
 ```
 
-网页端（启动 `python -m pricelens web --no-browser --port 8765`，以实际打印端口为准）用无头浏览器或手工重点回归：
+网页端（启动 `python -m pricelens web --no-browser --port 8765` 或 `PORT=8000 node server/server.mjs`，以实际打印端口为准）用无头浏览器或手工重点回归（Python 与 Node 双后端各 20 项）：
 
-1. 初始化：标题「无线耳机」、35 原始 → 29 款、4 个推荐位、3 条趋势线、8 行表格 + 展开 29 行、无控制台报错。
-2. 样本弹窗：原始 16 条；清洗结果包含 2 条剔除 + 4 条去重；诊断 4 个平台卡片。
-3. 现场运行：热门词（自动模式显示「演示数据 · 自动回退」与拦截原因）；演示模式（`is-demo`）；仅实时模式（空状态、导出禁用、可一键切回演示）。
-4. 对比：勾选 3 款出现 dock，第 4 款提示上限；弹窗 11 行、5 个高亮项；Esc / 关闭按钮正常。
-5. 图表：推荐商品 3 条线 + 参考虚线，增删图例、添加商品、切换平台均价；悬停 tooltip 不超出容器；移动端 390px 标签仍为 11px 物理字号。
-6. 响应式：1440 / 1024 / 768 / 390 下页面级无横向溢出；表格、流程图、弹窗内表格各自容器可滚动。
-7. 导出：CSV / JSON 文件名、BOM、列头与内容正确。
+1. 初始化：手机 390px 下标题「竞价」、35 原始 → 29 款、4 个推荐位、8 行表格 + 展开 29 行、无横向溢出、无「架构与方案」入口、无控制台报错。
+2. 平台登录：右上角入口显示 `0/4`；点击打开登录弹窗（4 张平台卡片、4 个官方登录链接、4 个 Cookie 输入框）；未登录时点击实时采集被拦截并弹出登录弹窗；保存模拟 Cookie 调 `/api/auth/validate` 后显示校验结果、计数变为 `1/4`、`localStorage` 持久化、刷新后保持。
+3. 现场运行：登录后智能模式任务执行并显示「演示数据 · 自动回退」与各平台原因；演示模式无需登录（如「防晒霜」→ 24 款）；仅实时模式（空状态、导出禁用、可一键切回演示）。
+4. 样本弹窗：原始 16 条；清洗结果包含 2 条剔除 + 4 条去重；诊断 4 个平台卡片。
+5. 对比：勾选 3 款出现 dock，第 4 款提示上限；弹窗 11 行、5 个高亮项；Esc / 关闭按钮正常。
+6. 图表：推荐商品 3 条线 + 参考虚线，增删图例、添加商品、切换平台均价；悬停 tooltip 不超出容器；移动端 390px 标签仍为 11px 物理字号。
+7. 手机布局：360 / 390px 无页面级横向溢出；登录弹窗单列、按钮高度 ≥ 40px；表格、弹窗内表格各自容器可滚动。
+8. 导出：CSV / JSON 文件名、BOM、列头与内容正确。
 
 ## 8. 已知坑与注意事项
 
 - **Windows / PowerShell 5**：不支持 `&&`；`gh api --jq` 的表达式用单引号；`StopCommand` 可能不杀子进程，按 netstat PID 清理。
 - **端口 8765 可能被其他程序占用**：以启动日志为准；不要误杀 `netstat` 中不是本项目的 PID。
-- **演示数据计数耦合测试**：修改 `demo.py` 蓝本数量、重复/无效注入或评分权重会影响单测断言与 README 示例，请一起更新。
-- **真实登录页面未做端到端商品级验证**：当前环境四平台均被拦截；若未来在带 Cookie 环境调试，先看 `/api/bootstrap` 诊断与 `--mode live --progress` 输出，确认是 `blocked` 还是 `empty`（`empty` 通常意味着页面结构变化需要更新解析器）。
-- **`index.html` 的“架构与方案”是静态文案**：权重、模块名、命令、接口若变化，要手动同步该视图与 `README.md`、`agent.md`。
+- **演示数据计数耦合测试**：修改 `demo.py` 蓝本数量、重复/无效注入或评分权重会影响单测断言与 README 示例；Node 版 `server/lib/demo.mjs`、`server/lib/analyzer.mjs` 与 `server/test/server.test.mjs` 需一起更新。
+- **真实登录页面未做端到端商品级验证**：当前环境四平台无 Cookie 及模拟 Cookie 均被拦截；若未来在带 Cookie 环境调试，先看登录弹窗校验结果、`/api/bootstrap` 诊断与 `--mode live --progress` 输出，确认是 `blocked` 还是 `empty`（`empty` 通常意味着页面结构变化需要更新解析器）。
+- **Node 版与 Python 版需保持同步**：`server/` 是独立移植（含 Python 兼容的 MT19937 随机数，保证演示数据分数与推荐位一致），改核心逻辑时两边都要跑测试。
+- **Cookie 安全**：前端 `localStorage` 保存明文 Cookie 是个人工具取舍；不要公开分享浏览器配置，不要将 Cookie 写入仓库、日志或部署配置。
 - **不要把 `.screenshots/`、`data/`、`reports/`、`__pycache__` 提交进仓库**（已在 `.gitignore`）。
 
 ## 9. 仓库与协作
 
-- GitHub 仓库：`zhiqahuf/PriceCmp`；默认分支 `main`；许可证 MIT。
+- GitHub 仓库：`zhiqahuf/PriceCmp`；默认分支 `main`；许可证 MIT；产品显示名为「竞价 PriceLens」。
+- 线上托管：Node.js 20 单服务（`server/`）部署到站点托管，仅自己可见；部署源由临时目录组装（`package.json`、`server.mjs`、`lib/`、`static/`、`build.sh`、`run.sh`），不把部署脚本复制回仓库。
 - README 与 GitHub About 使用中文；代码注释、CLI / 网页文案使用中文；变量名、字段名、API 路径使用英文。
 - 提交前先跑完测试与关键冒烟，提交信息建议使用中文或中英混合的祈使句（例：`feat: 支持自定义关键词演示数据`）。

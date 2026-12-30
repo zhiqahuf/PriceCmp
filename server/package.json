@@ -1,0 +1,14 @@
+{
+  "name": "jingjia-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "竞价 PriceLens Node.js 20 服务端（静态页面 + 采集分析 API）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

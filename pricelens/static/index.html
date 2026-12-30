@@ -2,9 +2,13 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>价镜 PriceLens · 电商价格采集与对比</title>
-  <meta name="description" content="价镜 PriceLens：跨京东、淘宝、拼多多、抖音采集商品价格，自动清洗去重、按价排序，并提供横向对比、价格趋势与性价比推荐。">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f4f6">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>竞价 · 个人比价工具</title>
+  <meta name="description" content="京东、淘宝、拼多多、抖音四平台商品价格对比个人工具。">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
@@ -12,37 +16,31 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#" id="brand-home" aria-label="价镜 PriceLens 返回工作台">
+      <a class="brand" href="#" id="brand-home" aria-label="竞价 首页">
         <span class="brand-mark" data-icon="lens"></span>
-        <span class="brand-name">价镜<span>PriceLens</span></span>
+        <span class="brand-name">竞价<span>PriceLens</span></span>
       </a>
-      <nav class="nav-tabs" role="tablist" aria-label="主导航">
-        <button class="nav-tab is-active" data-view="workspace" role="tab" aria-selected="true" aria-controls="view-workspace">比价工作台</button>
-        <button class="nav-tab" data-view="architecture" role="tab" aria-selected="false" aria-controls="view-architecture">架构与方案</button>
-      </nav>
       <div class="topbar-right">
-        <span class="local-chip"><span class="pulse-dot"></span>本地运行 · v1.0</span>
+        <button type="button" class="login-entry" id="login-open" aria-label="平台登录">
+          <span data-icon="shield"></span>
+          <span class="login-entry-text">平台登录</span>
+          <span class="login-count" id="login-count">0/4</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- ======================= 比价工作台 ======================= -->
   <main id="view-workspace" class="view is-active" role="tabpanel">
     <section class="hero">
-      <div class="hero-copy">
-        <h1>一眼看清，什么值得买。</h1>
-        <p class="hero-sub">跨京东、淘宝、拼多多、抖音采集商品价格，自动清洗去重、按价排序，并标出真正值得买的那一个。</p>
-      </div>
-
       <div class="search-shell">
         <form id="search-form" class="search-card" autocomplete="off" novalidate>
           <div class="search-main">
             <span class="search-icon" data-icon="search"></span>
-            <input id="keyword-input" name="keyword" type="text" maxlength="40" placeholder="输入商品关键词，例如：无线耳机、机械键盘" aria-label="商品关键词" spellcheck="false" autocomplete="off">
+            <input id="keyword-input" name="keyword" type="text" maxlength="40" placeholder="搜索商品，例如：无线耳机" aria-label="商品关键词" spellcheck="false" autocomplete="off" enterkeyhint="search">
             <button type="button" id="clear-input" class="clear-btn" aria-label="清空关键词" hidden data-icon="close"></button>
             <button type="submit" id="run-btn" class="run-btn">
               <span class="run-spinner" id="run-spinner" hidden></span>
-              <span class="run-label" id="run-label">开始采集</span>
+              <span class="run-label" id="run-label">开始比价</span>
               <span data-icon="arrowRight"></span>
             </button>
           </div>
@@ -62,11 +60,11 @@
             <div class="run-state">
               <span class="run-spinner run-spinner-dark" id="panel-spinner"></span>
               <div>
-                <div class="run-title" id="run-title">正在运行采集脚本…</div>
+                <div class="run-title" id="run-title">正在采集…</div>
                 <div class="run-sub" id="run-sub"></div>
               </div>
             </div>
-            <div class="run-eta" id="run-eta">预计剩余 4s</div>
+            <div class="run-eta" id="run-eta"></div>
           </div>
           <div class="run-bar"><div class="run-bar-fill" id="run-bar-fill"></div></div>
           <div class="run-steps" id="run-steps"></div>
@@ -78,325 +76,9 @@
     <section id="results" class="results" aria-live="polite"></section>
   </main>
 
-  <!-- ======================= 架构与方案 ======================= -->
-  <main id="view-architecture" class="view" role="tabpanel">
-    <div class="arch">
-      <header class="arch-hero">
-        <span class="arch-kicker">架构与方案</span>
-        <h1>从采集到决策，一条透明、可复现的轻量流水线。</h1>
-        <p>价镜以 Python 标准库实现采集调度、清洗分析、终端报告与 Web 服务，不依赖第三方包。实时采集优先，遇到平台登录或风控时透明回退演示数据，并始终保留来源标记与诊断信息。</p>
-        <div class="arch-principles">
-          <span><i></i>零第三方依赖</span>
-          <span><i></i>实时优先 · 失败透明</span>
-          <span><i></i>演示数据明确标记</span>
-          <span><i></i>CLI 与 Web 共用同一内核</span>
-        </div>
-      </header>
-
-      <section class="arch-section">
-        <div class="arch-sec-head">
-          <span class="arch-num">01</span>
-          <div><h2>整体架构</h2><p>输入 → 调度采集 → 适配器 → 清洗分析 → 可视化输出，五层职责单一、边界清晰。</p></div>
-        </div>
-        <div class="flow-scroll">
-          <div class="flow-grid">
-            <article class="flow-card">
-              <span class="flow-step">01</span>
-              <span class="flow-ico" data-icon="terminal"></span>
-              <h3>输入与参数</h3>
-              <p class="flow-lead">三个 CLI 子命令 + 一个 Web 工作台</p>
-              <ul>
-                <li><code>collect</code> 单关键词采集</li>
-                <li><code>batch</code> 批量关键词与汇总</li>
-                <li><code>web</code> 演示网页服务</li>
-                <li>参数：关键词 × 平台 × 模式</li>
-              </ul>
-            </article>
-            <article class="flow-card">
-              <span class="flow-step">02</span>
-              <span class="flow-ico" data-icon="layers"></span>
-              <h3>采集调度</h3>
-              <p class="flow-lead">并发、超时、限速、回退、日志</p>
-              <ul>
-                <li>线程池并发请求各平台</li>
-                <li>单平台超时 6s，互不阻塞</li>
-                <li>同域名请求间隔 ≥ 0.6s</li>
-                <li>异常分类：blocked / empty / network</li>
-              </ul>
-            </article>
-            <article class="flow-card flow-card-accent">
-              <span class="flow-step">03</span>
-              <span class="flow-ico" data-icon="plug"></span>
-              <h3>平台适配器</h3>
-              <p class="flow-lead">京东 / 淘宝 / 拼多多 / 抖音 + 演示引擎</p>
-              <ul>
-                <li>公开搜索页解析与结构容错</li>
-                <li>可选注入合规登录 Cookie</li>
-                <li>被拦截时保留状态、地址与建议</li>
-                <li>演示引擎提供合成样本与通用品类生成</li>
-              </ul>
-            </article>
-            <article class="flow-card">
-              <span class="flow-step">04</span>
-              <span class="flow-ico" data-icon="sliders"></span>
-              <h3>清洗与分析</h3>
-              <p class="flow-lead">从脏数据到可比较的决策依据</p>
-              <ul>
-                <li>字段规范化与无效记录剔除</li>
-                <li>商品 ID + 标题指纹双层去重</li>
-                <li>五维性价比评分与角色推荐</li>
-                <li>30 天趋势、平台横向对比、洞察</li>
-              </ul>
-            </article>
-            <article class="flow-card">
-              <span class="flow-step">05</span>
-              <span class="flow-ico" data-icon="chart"></span>
-              <h3>输出与可视化</h3>
-              <p class="flow-lead">同一份结果载荷，多端呈现</p>
-              <ul>
-                <li>终端表格、Unicode 趋势图、推荐位</li>
-                <li>JSON / CSV / 批量汇总文件</li>
-                <li>Web 工作台：KPI、图表、对比弹窗</li>
-                <li>实时价格快照库，逐日沉淀走势</li>
-              </ul>
-            </article>
-          </div>
-        </div>
-        <div class="arch-callout">
-          <span class="callout-ico" data-icon="info"></span>
-          <p><b>核心约定：</b>网页上的“开始采集”不是前端假刷新，而是通过 <code>POST /api/jobs</code> 启动子进程运行 <code>python -m pricelens collect … --format json</code>，前端轮询真实日志与结果。初始化展示的示例同样来自演示模式预计算的完整载荷，包含 35 条原始数据与清洗后的 29 款商品。</p>
-        </div>
-      </section>
-
-      <section class="arch-section">
-        <div class="arch-sec-head">
-          <span class="arch-num">02</span>
-          <div><h2>数据获取核心逻辑</h2><p>适配器只做合规页面解析与分类诊断，不破解加密参数、不绕过验证码；调度层负责并发、超时、回退与来源标记。</p></div>
-        </div>
-        <div class="arch-two-col">
-          <ol class="step-list">
-            <li>
-              <span class="step-no">1</span>
-              <div><h4>归一化输入并并发调度</h4><p>关键词去空白、校验长度；平台列表去重并保持固定顺序。每个平台交给独立线程请求，整体耗时取决于最慢的平台而非累加。</p></div>
-            </li>
-            <li>
-              <span class="step-no">2</span>
-              <div><h4>请求公开搜索页并解析</h4><p>京东 <code>search.jd.com/Search</code>、淘宝 <code>s.taobao.com/search</code>、拼多多移动搜索页、抖音商城 H5 搜索页（<code>haohuo.jinritemai.com/views/search/index</code>）；解析商品名、价格、销量/评价数、店铺、链接，缺失评分保留为空而不是编造。</p></div>
-            </li>
-            <li>
-              <span class="step-no">3</span>
-              <div><h4>识别拦截并分类诊断</h4><p>登录跳转、risk_handler、x5sec、抖音前端壳 / 反爬 JS 挑战页分别归类为 <code>blocked</code> 或 <code>empty</code>；记录 HTTP 状态、最终地址与合规建议，写入采集诊断。</p></div>
-            </li>
-            <li>
-              <span class="step-no">4</span>
-              <div><h4>按模式决策：回退或跳过</h4><p><code>auto</code> 自动回退演示数据并标记 <code>fallback</code>；<code>live</code> 跳过失败平台仅返回真实数据或诊断；<code>demo</code> 不发起任何网络请求。</p></div>
-            </li>
-            <li>
-              <span class="step-no">5</span>
-              <div><h4>统一清洗与双层去重</h4><p><code>¥1,299.00</code> → 1299.00，<code>2.3万+</code> → 23000，<code>98%好评</code> → 4.9；无效记录剔除。同平台同 ID 精确去重，标题指纹一致且价差 ≤ 3% 模糊去重，跨平台同款保留用于比价。</p></div>
-            </li>
-            <li>
-              <span class="step-no">6</span>
-              <div><h4>标注来源并生成分析载荷</h4><p>每条商品携带 <code>origin</code>（live / demo）与 <code>history_source</code>（snapshot / estimate / demo_model）；输出按指定排序（默认价格升序）的统一结果，供 CLI、CSV 与网页共用。</p></div>
-            </li>
-          </ol>
-
-          <div class="code-card">
-            <div class="code-head">
-              <span class="code-dots"><i></i><i></i><i></i></span>
-              <span>pipeline.py · 核心逻辑节选</span>
-            </div>
-            <pre><code><span class="c-key">with</span> ThreadPoolExecutor(max_workers=len(platforms)) <span class="c-key">as</span> pool:
-    futures = {p: pool.submit(run_live, p, keyword)
-               <span class="c-key">for</span> p <span class="c-key">in</span> platforms}
-    <span class="c-key">for</span> platform, future <span class="c-key">in</span> futures.items():
-        outcome = future.result()      <span class="c-cm"># ok / blocked / empty</span>
-        <span class="c-key">if</span> outcome.ok:
-            raw_records += outcome.raw
-        <span class="c-key">elif</span> mode == <span class="c-str">"auto"</span>:          <span class="c-cm"># 失败透明回退</span>
-            raw_records += demo.generate(keyword, platform)
-            status = <span class="c-str">"fallback"</span>
-        <span class="c-key">else</span>:
-            status = <span class="c-str">"blocked"</span>           <span class="c-cm"># live：保留诊断</span>
-
-cleaned   = clean_records(raw_records)       <span class="c-cm"># 规范化 / 校验 / 去重</span>
-analysis  = analyze(cleaned.products, sort=<span class="c-str">"price"</span>)
-<span class="c-cm"># 评分 · 推荐 · 平台对比 · 30 天趋势</span>
-<span class="c-key">return</span> build_result(meta, statuses, analysis) <span class="c-cm"># CLI / Web 共用</span></code></pre>
-            <div class="code-foot">
-              <span class="mini-status ok">live_ok 实时成功</span>
-              <span class="mini-status warn">fallback 已回退演示</span>
-              <span class="mini-status bad">blocked 被拦截</span>
-              <span class="mini-status info">demo 演示数据</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="arch-section">
-        <div class="arch-sec-head">
-          <span class="arch-num">03</span>
-          <div><h2>性价比模型与推荐标注</h2><p>不把“最便宜”直接等同于“最值得买”：五维加权评分，再通过角色规则与同型号去重，给出可解释的推荐位。</p></div>
-        </div>
-        <div class="formula-grid">
-          <div class="panel-card formula-card">
-            <div class="formula-line"><span>性价比分</span><b>=</b><span>100 × Σ（权重<sub>i</sub> × 分项得分<sub>i</sub>）</span></div>
-            <div class="weight-list">
-              <div class="weight-row" style="--w:34%;--wc:#0B9B78">
-                <div class="w-top"><b>价格竞争力</b><span>34%</span></div>
-                <div class="w-track"><i></i></div>
-                <p>同组最低价 ÷ 到手价，越便宜得分越高</p>
-              </div>
-              <div class="weight-row" style="--w:22%;--wc:#2F6FED">
-                <div class="w-top"><b>销量表现</b><span>22%</span></div>
-                <div class="w-track"><i></i></div>
-                <p>log(1+销量) 归一化，避免头部销量一家独大</p>
-              </div>
-              <div class="weight-row" style="--w:26%;--wc:#7C5CFC">
-                <div class="w-top"><b>店铺评分</b><span>26%</span></div>
-                <div class="w-track"><i></i></div>
-                <p>4.2 分记 0 分，5.0 分记满分，强化口碑区分度</p>
-              </div>
-              <div class="weight-row" style="--w:10%;--wc:#E8872C">
-                <div class="w-top"><b>优惠力度</b><span>10%</span></div>
-                <div class="w-track"><i></i></div>
-                <p>相对原价折扣，直降 30% 即封顶</p>
-              </div>
-              <div class="weight-row" style="--w:8%;--wc:#D6336C">
-                <div class="w-top"><b>近 30 天低位</b><span>8%</span></div>
-                <div class="w-track"><i></i></div>
-                <p>当前价在 30 天区间中的位置，越接近低点越高</p>
-              </div>
-            </div>
-          </div>
-          <div class="role-notes">
-            <article class="role-note" style="--rc:#0B8F6D;--rs:#E5F6EF">
-              <span class="role-ico" data-icon="sparkles"></span>
-              <div><h4>性价比首选</h4><p>综合评分最高的一款，作为主推荐位展示，并自动生成价格、销量、评分与低位的组合理由。</p></div>
-            </article>
-            <article class="role-note" style="--rc:#2F6FED;--rs:#EAF1FE">
-              <span class="role-ico" data-icon="tag"></span>
-              <div><h4>低价优选</h4><p>在评分 ≥ 4.5 且销量不低于中位数的商品中，选取到手价最低的一款，过滤“低价低质”。</p></div>
-            </article>
-            <article class="role-note" style="--rc:#6D55E8;--rs:#EFECFF">
-              <span class="role-ico" data-icon="star"></span>
-              <div><h4>口碑之选</h4><p>评分最高一档中综合性价比最高的一款，兼顾口碑与价格，避免只看评分买到高价。</p></div>
-            </article>
-            <article class="role-note" style="--rc:#C2700A;--rs:#FEF2E0">
-              <span class="role-ico" data-icon="flame"></span>
-              <div><h4>销量爆款</h4><p>销量最高的一款。四个推荐位互斥且同型号只占一个位置，避免同款在不同平台重复霸榜。</p></div>
-            </article>
-            <div class="role-foot">属性标签 · 近 30 天低价 / 直降幅度 / 高评分 / 10 万+ 热销</div>
-          </div>
-        </div>
-      </section>
-
-      <section class="arch-section">
-        <div class="arch-sec-head">
-          <span class="arch-num">04</span>
-          <div><h2>数据可视化方案</h2><p>按“先看结论，再看证据”的阅读顺序组织信息：KPI 摘要 → 推荐与理由 → 趋势与平台对比 → 明细表与并排对比 → 可审计的数据样本。</p></div>
-        </div>
-        <div class="viz-grid">
-          <article class="viz-card">
-            <div class="viz-canvas viz-trend">
-              <svg viewBox="0 0 320 112" role="img" aria-label="多线价格趋势示意图">
-                <defs>
-                  <linearGradient id="vizArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#0B9B78" stop-opacity=".28"/>
-                    <stop offset="100%" stop-color="#0B9B78" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <g stroke="#E7E9ED" stroke-width="1">
-                  <line x1="12" y1="24" x2="308" y2="24"/><line x1="12" y1="54" x2="308" y2="54"/><line x1="12" y1="84" x2="308" y2="84"/>
-                </g>
-                <path d="M12 42 C40 36 58 50 84 46 S130 28 156 40 S206 62 232 54 S276 34 308 64 L308 112 L12 112 Z" fill="url(#vizArea)"/>
-                <path d="M12 42 C40 36 58 50 84 46 S130 28 156 40 S206 62 232 54 S276 34 308 64" fill="none" stroke="#0B9B78" stroke-width="2.4" stroke-linecap="round"/>
-                <path d="M12 74 C42 80 64 66 90 72 S140 88 170 76 S220 56 248 68 S282 78 308 56" fill="none" stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>
-                <path d="M12 92 C44 86 70 96 98 90 S150 78 178 86 S228 96 254 88 S286 80 308 86" fill="none" stroke="#E8872C" stroke-width="2" stroke-linecap="round" opacity=".85"/>
-                <circle cx="308" cy="64" r="4" fill="#0B9B78" stroke="#fff" stroke-width="2"/>
-                <circle cx="308" cy="56" r="3.5" fill="#3B82F6" stroke="#fff" stroke-width="2"/>
-                <line x1="232" y1="14" x2="232" y2="100" stroke="#B9BEC6" stroke-width="1" stroke-dasharray="3 3"/>
-              </svg>
-            </div>
-            <h3>30 天价格趋势</h3>
-            <p>多商品折线对比，支持切换“平台均价”；图例可增删最多 4 款商品，悬停十字线读取每日价格，末点自动标注近 30 天低位。</p>
-          </article>
-          <article class="viz-card">
-            <div class="viz-canvas viz-bars">
-              <div class="vb-row"><span class="vb-name"><i style="background:#E5484D"></i>京东</span><div class="vb-track"><b style="width:86%;background:#E5484D"></b><em style="left:22%;border-color:#E5484D"></em></div></div>
-              <div class="vb-row"><span class="vb-name"><i style="background:#E8872C"></i>淘宝</span><div class="vb-track"><b style="width:66%;background:#E8872C"></b><em style="left:45%;border-color:#E8872C"></em></div></div>
-              <div class="vb-row"><span class="vb-name"><i style="background:#D6336C"></i>拼多多</span><div class="vb-track"><b style="width:38%;background:#D6336C"></b><em style="left:16%;border-color:#D6336C"></em></div></div>
-              <div class="vb-row"><span class="vb-name"><i style="background:#2B3445"></i>抖音</span><div class="vb-track"><b style="width:50%;background:#2B3445"></b><em style="left:22%;border-color:#2B3445"></em></div></div>
-              <div class="vb-legend"><span><i class="vb-bar-key"></i>均价</span><span><i class="vb-line-key"></i>最低价</span></div>
-            </div>
-            <h3>平台与商品横向对比</h3>
-            <p>平台均价条叠加最低价刻度；明细表支持平台筛选、四种排序、行内走势迷你图，最多勾选 3 款打开并排对比弹窗，逐项高亮最优值。</p>
-          </article>
-          <article class="viz-card">
-            <div class="viz-canvas viz-rec">
-              <div class="vr-hero">
-                <span class="vr-pill">性价比首选</span>
-                <b class="vr-price">¥59.90</b>
-                <span class="vr-reason"></span>
-                <span class="vr-reason short"></span>
-              </div>
-              <div class="vr-side">
-                <div class="vr-mini" style="--c:#2F6FED"><i></i><span>低价优选</span><b>¥69.00</b></div>
-                <div class="vr-mini" style="--c:#6D55E8"><i></i><span>口碑之选</span><b>¥139.00</b></div>
-                <div class="vr-mini" style="--c:#C2700A"><i></i><span>销量爆款</span><b>¥99.00</b></div>
-              </div>
-            </div>
-            <h3>推荐卡与可解释标注</h3>
-            <p>深色主推荐卡突出“最值得买”，侧栏三个角色卡覆盖低价、口碑与销量；每张卡附带自动生成的理由、属性标签与来源标记。</p>
-          </article>
-          <article class="viz-card">
-            <div class="viz-canvas viz-audit">
-              <div class="va-line"><span class="va-tag raw">原始</span><code>¥1,299.00</code><span class="va-arrow">→</span><code class="clean">1299.00</code></div>
-              <div class="va-line"><span class="va-tag raw">原始</span><code>2.3万+人付款</code><span class="va-arrow">→</span><code class="clean">23000</code></div>
-              <div class="va-line"><span class="va-tag raw">原始</span><code>98%好评</code><span class="va-arrow">→</span><code class="clean">4.9</code></div>
-              <div class="va-foot"><span><i class="va-dot warn"></i>剔除无效 2</span><span><i class="va-dot blue"></i>去重 4</span><span><i class="va-dot ok"></i>有效 29</span></div>
-            </div>
-            <h3>可审计的数据样本与诊断</h3>
-            <p>原始脏数据样本、清洗前后计数、去重/剔除明细、适配器 HTTP 状态与合规建议一屏可查；演示数据始终带标记，不伪装成实时结果。</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="arch-section">
-        <div class="arch-sec-head">
-          <span class="arch-num">05</span>
-          <div><h2>工程结构与运行</h2><p>核心代码集中在 <code>pricelens/</code> 包，CLI 与 Web 共用同一采集分析内核；前端为原生 HTML / CSS / JS，无构建步骤。</p></div>
-        </div>
-        <div class="arch-run">
-          <div class="tree-card">
-            <div class="tree-head">pricelens/</div>
-            <pre>├── cli.py          <span>collect / batch / web 三个入口</span>
-├── pipeline.py     <span>并发采集、回退、流水线编排</span>
-├── adapters/       <span>jd.py · taobao.py · pdd.py · douyin.py · base.py</span>
-├── demo.py         <span>内置样本与通用品类生成器</span>
-├── cleaner.py      <span>字段规范化、校验、双层去重</span>
-├── analyzer.py     <span>评分、推荐、平台对比、趋势</span>
-├── history.py      <span>30 天走势模型与实时快照库</span>
-├── exporter.py     <span>CSV 导出</span>
-├── web.py          <span>标准库 HTTP 服务与子进程任务</span>
-└── static/         <span>index.html · styles.css · app.js</span></pre>
-          </div>
-          <div class="cmd-card">
-            <div class="cmd-row"><span class="cmd-tag">终端报告</span><code>python -m pricelens collect "无线耳机"</code></div>
-            <div class="cmd-row"><span class="cmd-tag">导出结果</span><code>python -m pricelens collect "机械键盘" --format json --output out.json</code></div>
-            <div class="cmd-row"><span class="cmd-tag">批量采集</span><code>python -m pricelens batch "无线耳机" "机械键盘" "防晒霜"</code></div>
-            <div class="cmd-row"><span class="cmd-tag">演示网页</span><code>python -m pricelens web</code></div>
-            <p class="cmd-note">默认监听 <code>127.0.0.1:8765</code>，端口被占用时自动递增并打印实际地址；加 <code>--no-browser</code> 可不自动打开浏览器。</p>
-          </div>
-        </div>
-      </section>
-    </div>
-  </main>
-
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>价镜 PriceLens v1.0 · 本地运行 · 零第三方依赖</span>
-      <span>仅供学习研究 · 请遵守平台规则与 robots 协议 · 演示数据为合成样本，不代表真实报价</span>
+      <span>竞价 · 个人比价工具</span>
     </div>
   </footer>
 

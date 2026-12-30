@@ -503,7 +503,7 @@ def collect(
     elapsed_ms = int((time.monotonic() - started) * 1000)
     profile = profile_for_keyword(keyword)
     meta: dict[str, Any] = {
-        "tool": "价镜 PriceLens",
+        "tool": "竞价 PriceLens",
         "version": __version__,
         "keyword": keyword,
         "category": profile.get("category", "精选好物"),

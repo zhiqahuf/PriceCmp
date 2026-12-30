@@ -1,4 +1,4 @@
-# 价镜 PriceLens（PriceCmp）
+# 竞价 PriceLens（PriceCmp）
 
 > 电商商品价格自动化采集与对比工具：输入一个关键词，看清京东、淘宝、拼多多、抖音的价格、销量、店铺评分与 30 天价格走势，并标出真正值得买的那一个。
 
@@ -7,9 +7,13 @@
 [![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-e8872c.svg)](pyproject.toml)
 [![Tests](https://img.shields.io/badge/tests-18%20passed-0b9b78.svg)](tests/test_pricelens.py)
 
-价镜 PriceLens 是一个可直接运行的命令行工具 + 本地演示网页。它把「关键词搜索采集 → 字段清洗与去重 → 价格升序排序 → 性价比评分与推荐标注 → 平台横向对比 → 30 天价格趋势 → 导出 / 可视化」串成一条透明、可复现的流水线。
+竞价 PriceLens 是一个可直接运行的命令行工具 + 本地演示网页。它把「关键词搜索采集 → 字段清洗与去重 → 价格升序排序 → 性价比评分与推荐标注 → 平台横向对比 → 30 天价格趋势 → 导出 / 可视化」串成一条透明、可复现的流水线。
 
 项目运行时**零第三方依赖**：采集、清洗、分析、服务端与终端渲染全部使用 Python 标准库，演示网页使用原生 HTML / CSS / JS 与自绘 SVG 图表，无 CDN、无前端构建步骤。
+
+同时提供 **Node.js 20 单服务版**（`server/`）：与同一套手机优先静态页面一起部署到站点托管，接口与 Python 版一致，适合手机浏览器访问的个人在线版。
+
+> 网页端为**个人工具**形态：手机优先的单页工作台，无营销文案与架构说明页。右上角「平台登录」提供京东 / 淘宝 / 拼多多 / 抖音官方登录页入口，用户自行登录后粘贴 Cookie 保存并校验；Cookie 仅保存在本机浏览器 `localStorage`，采集时随请求发送，服务端不保存。实时采集需至少登录一个平台，演示模式无需登录。
 
 ---
 
@@ -44,7 +48,9 @@
 - **横向对比**：平台均价 / 最低价 / 平均评分 / 平均性价比对比；商品明细表支持平台筛选、排序、行内迷你趋势图，并最多勾选 3 款打开并排对比弹窗，逐项高亮最优值。
 - **30 天价格趋势**：多商品折线对比（最多 4 款，可增删）、切换「平台均价」、悬停十字线读取每日价格、自动标注近 30 天低位；实时商品优先使用本地价格快照库累积真实走势。
 - **可直接运行的 CLI**：终端报告（表格 + Unicode 趋势图 + 推荐位 + 洞察）、JSON、CSV、批量汇总。
-- **演示网页**：初始化即展示完整示例（35 条原始数据 → 清洗后 29 款结果）；输入关键词后由服务端启动子进程现场运行 CLI，前端轮询真实进度日志与结果；支持查看原始数据样本、清洗报告与采集诊断。
+- **演示网页（手机优先）**：初始化即展示完整示例（35 条原始数据 → 29 款结果）；输入关键词后由服务端现场运行采集（Python 版启动子进程执行 CLI，Node 版进程内执行），前端轮询真实进度日志与结果；支持查看原始数据样本、清洗报告与采集诊断。
+- **四平台登录**：网页「平台登录」提供官方登录页入口，用户自行登录后粘贴 Cookie 保存并校验（`POST /api/auth/validate`）；实时采集自动携带已保存 Cookie，未登录时引导先登录。
+- **双后端**：Python（本地 CLI / 本地 Web）与 Node.js 20（`server/`，可部署到站点托管）共享同一结果载荷与同一份静态前端。
 - **零第三方依赖**：Python ≥ 3.10、Node.js 仅用于可选的 JS 语法检查；`requirements.txt` 为空。
 
 ---
@@ -73,6 +79,10 @@ python -m pricelens collect "机械键盘" --format csv --output out.csv
 # 6. 批量采集多个关键词（自动保存每个关键词的 JSON / CSV 与汇总表）
 python -m pricelens batch "无线耳机" "机械键盘" "防晒霜" --mode auto --out reports/demo
 python -m pricelens batch --file keywords.txt --out reports/batch
+
+# 7. Node.js 20 服务版（部署 / 本机均可；默认监听 0.0.0.0:8000）
+$env:PORT = "8000"
+node server/server.mjs
 ```
 
 可选：安装为本地命令（需要 setuptools ≥ 77，首次安装可能需要联网拉取构建依赖）：
@@ -89,20 +99,12 @@ pricelens collect "无线耳机"
 
 ## 演示网页说明
 
-启动 `python -m pricelens web` 后打开终端打印的地址（默认 `http://127.0.0.1:8765`；若端口已被其他程序占用会尝试后续端口，如 `8766`）。
+启动 Python 版：`python -m pricelens web`（默认 `http://127.0.0.1:8765`）；或启动 Node 版：`PORT=8000 node server/server.mjs`。两者使用同一份手机优先单页前端。
 
-页面包含两个视图：
-
-### 1. 比价工作台
-
+- **手机优先 · 个人工具**：单页工作台（已去掉架构说明页、营销文案与冗余脚注），顶部为品牌与「平台登录」入口；390px / 360px 宽度无横向溢出，平台按钮四列等宽、模式切换三列等宽、登录弹窗单列布局，按钮高度 ≥ 40px。
 - **初始化示例（无需任何操作）**：页面加载时请求 `/api/bootstrap`，展示服务端启动时用演示模式预计算的完整结果——关键词「无线耳机」、原始 35 条记录、清洗去重后 29 款商品、4 个推荐位、30 天趋势与平台对比。页面明确标记「初始化示例」「演示数据」。
-- **现场运行脚本**：输入关键词、勾选平台、选择模式（智能 / 演示 / 实时）后点击「开始采集」或热门关键词。前端调用 `POST /api/jobs`，服务端启动真实子进程执行：
-
-  ```text
-  python -m pricelens collect "<关键词>" --platforms ... --mode ... --format json --progress
-  ```
-
-  前端每 280ms 轮询 `GET /api/jobs/<id>?since=N`，增量显示真实进度日志、阶段步骤与预计剩余时间倒计时；完成后用返回结果刷新整个工作台。
+- **平台登录**：点击右上角「平台登录」打开登录弹窗，四个平台卡片分别提供「打开官方登录页」（京东 / 淘宝 / 拼多多 / 抖音官方页面，新窗口打开）、Cookie 输入框、「保存并验证」「仅验证」「退出登录」。验证请求 `POST /api/auth/validate` 会携带该 Cookie 做一次最小实时请求并返回结果（有效 / 被拦截 / 未解析到商品 / 网络异常）；登录状态与最近验证结果显示在卡片上，并持久化在浏览器 `localStorage`，服务端不保存。实时采集（智能 / 实时）需至少登录一个平台，未登录时点击采集会提示并自动弹出登录弹窗；演示模式无需登录。
+- **现场运行采集**：输入关键词、勾选平台、选择模式（智能 / 演示 / 实时）后点击「开始比价」或热门关键词。前端调用 `POST /api/jobs`（携带已选平台的 Cookie 映射），Python 版服务端启动子进程执行 `python -m pricelens collect ... --format json --progress`，Node 版进程内执行同一流水线；前端每 280ms 轮询 `GET /api/jobs/<id>?since=N`，增量显示进度日志与预计剩余时间，完成后刷新整个工作台。
 - **结果区**：
   - 结果头：数据来源标签（演示数据 / 演示数据·自动回退 / 实时采集 / 混合数据 / 无有效数据）、生成时间、原始→清洗后统计、数据样本与诊断、导出 CSV / JSON。
   - 提示条：本次数据来源说明 + 各平台状态胶囊 + 「采集诊断」入口。
@@ -111,27 +113,21 @@ pricelens collect "无线耳机"
   - 数据洞察带：3 条自动生成的价格 / 口碑 / 价差洞察。
   - 图表区：30 天价格趋势（推荐商品 / 平台均价切换、图例增删、悬停提示）+ 平台横向对比（均价条 + 最低价刻度 + 平台小结）。
   - 商品横向对比表：默认按价格升序；平台筛选；四种排序；行内 30 天迷你走势；性价比分与推荐标签；勾选 2–3 款出现底部浮动对比栏，打开并排对比弹窗。
-- **数据样本与采集诊断弹窗**：
-  - `原始数据`：每平台 4 条原始脏数据（如 `299.00元`、`3.2万+人付款`、`98%好评`）。
-  - `清洗结果`：清洗前后计数、字段规范化次数、被剔除的无效记录、去重明细、清洗后前 10 款结果。
-  - `采集诊断`：请求模式、实际来源、各平台状态 / HTTP 状态 / 最终地址 / 失败原因 / 合规建议。
+- **数据样本与采集诊断弹窗**：`原始数据`（每平台 4 条脏数据）、`清洗结果`（前后计数、剔除/去重明细、前 10 款结果）、`采集诊断`（各平台状态 / HTTP 状态 / 最终地址 / 失败原因 / 处理建议）。
 - **评分模型弹窗**：展示五维权重、计算方式与四个推荐位规则。
-
-### 2. 架构与方案
-
-用可视化方式说明整体架构、数据获取核心逻辑、性价比模型、数据可视化方案与工程结构，内容与本文档保持一致。
 
 ### 网页后端接口
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/`、`/static/*` | 演示网页与静态资源（带 CSP：`script-src 'self'`） |
+| GET | `/`、`/static/*` | 手机优先前端与静态资源（带 CSP：`script-src 'self'`） |
 | GET | `/api/health` | 健康检查 |
 | GET | `/api/bootstrap` | 初始化示例数据、热门关键词、可选平台 / 模式 / 排序 |
-| POST | `/api/jobs` | 创建采集任务，校验参数后启动子进程；最多 3 个并发任务 |
-| GET | `/api/jobs/<id>?since=N` | 轮询任务状态、增量日志与最终结果 |
+| POST | `/api/auth/validate` | 请求体 `{platform, cookie}`；用该 Cookie 做一次最小实时请求并返回 `{valid, status, message, http_status, final_url, item_count, sample_titles}`；不保存 Cookie |
+| POST | `/api/jobs` | 请求体 `{keyword, platforms, mode, limit, sort, cookies?}`；创建采集任务，最多 3 个并发任务；Python 版把 `cookies` 写入子进程环境变量，Node 版直接传入流水线 |
+| GET | `/api/jobs/<id>?since=N` | 轮询任务状态、增量日志与最终结果（不返回 Cookie） |
 
-服务默认仅监听 `127.0.0.1`，无登录鉴权，适合本地演示；如需局域网访问请使用 `--host 0.0.0.0` 并自行评估访问控制。
+Python 版服务默认仅监听 `127.0.0.1`；Node 版默认监听 `0.0.0.0` 与 `PORT`（默认 `8000`），便于站点托管与手机访问。两者都没有账号体系，请自行控制访问范围。
 
 ---
 
@@ -163,7 +159,7 @@ pricelens collect "无线耳机"
 
 本工具**只做合规的公开页面解析**，不破解加密参数、不绕过验证码、不模拟客户端签名。可选的合规做法：
 
-1. 在浏览器中正常登录对应平台后，导出自己的 Cookie；
+1. 在浏览器中正常登录对应平台后，导出自己的 Cookie（网页端推荐：右上角「平台登录」→ 打开官方登录页 → 粘贴 Cookie → 保存并验证）；
 2. 通过环境变量提供（优先级低于显式参数）：
 
    ```powershell
@@ -252,8 +248,9 @@ flowchart LR
 | `pricelens/history.py` | 30 天合成走势模型；`PriceHistoryStore` 实时价格快照库（JSON） |
 | `pricelens/analyzer.py` | 五维评分、角色推荐、平台横向对比、洞察、趋势序列组装、排序与排名 |
 | `pricelens/exporter.py` | CSV 文本构建与安全文件名 |
-| `pricelens/web.py` | 标准库 HTTP 服务、初始化示例缓存、任务管理器、子进程执行与日志流式读取、端口独占绑定 |
-| `pricelens/static/` | 原生前端：`index.html`、`styles.css`、`app.js`、`favicon.svg` |
+| `pricelens/web.py` | 标准库 HTTP 服务、初始化示例缓存、任务管理器、子进程执行与日志流式读取、Cookie 校验接口、端口独占绑定 |
+| `pricelens/static/` | 手机优先原生前端：`index.html`、`styles.css`、`app.js`、`favicon.svg`（含平台登录弹窗与 Cookie 本地存储） |
+| `server/` | Node.js 20 单服务版（`server.mjs` + `lib/*.mjs` + `test/`）：移植采集、清洗、演示、分析、任务与登录校验接口，零第三方依赖，用于站点托管 |
 
 ---
 
@@ -596,10 +593,20 @@ PriceCmp/
 │   ├── exporter.py            # CSV 导出
 │   ├── web.py                 # HTTP 服务、任务管理、子进程运行
 │   └── static/
-│       ├── index.html         # 演示网页（工作台 + 架构与方案）
-│       ├── styles.css         # iOS 风格样式与响应式
-│       ├── app.js             # 交互、渲染、SVG 图表、弹窗、导出、任务轮询
+│       ├── index.html         # 手机优先单页工作台 + 平台登录弹窗
+│       ├── styles.css         # iOS 风格样式 + 手机端适配
+│       ├── app.js             # 交互、登录 Cookie、渲染、SVG 图表、弹窗、导出、任务轮询
 │       └── favicon.svg
+├── server/
+│   ├── package.json           # Node.js ≥ 20、type=module、无第三方依赖
+│   ├── server.mjs             # HTTP 服务：静态文件 + health/bootstrap/auth/jobs
+│   ├── lib/
+│   │   ├── models.mjs / utils.mjs / history.mjs
+│   │   ├── cleaner.mjs / demo.mjs / analyzer.mjs
+│   │   ├── adapters.mjs       # 四平台实时适配器（Node fetch 版）
+│   │   └── pipeline.mjs       # 采集调度与 Cookie 校验
+│   └── test/
+│       └── server.test.mjs    # 5 个 node:test 用例
 └── tests/
     └── test_pricelens.py      # 18 个标准库 unittest 用例
 ```
@@ -621,6 +628,10 @@ node --check pricelens/static/app.js
 python -m unittest discover -s tests -v
 # Ran 18 tests ... OK
 
+# Node 服务端测试（不联网；含 HTTP 接口与任务流程）
+node --test server/test/server.test.mjs
+# tests 5 ... pass 5
+
 # CLI 冒烟
 python -m pricelens collect "无线耳机" --mode demo --show-raw
 python -m pricelens collect "无线耳机" --format json --output out.json
@@ -630,12 +641,14 @@ python -m pricelens collect "咖啡豆" --mode live --format json ; echo "exit=$
 
 # 网页服务与接口
 python -m pricelens web --no-browser --port 8765
+# 或 Node 版：
+$env:PORT = "8000" ; node server/server.mjs
 # 另开终端：
 Invoke-WebRequest http://127.0.0.1:8765/api/health -UseBasicParsing
 Invoke-WebRequest http://127.0.0.1:8765/api/bootstrap -UseBasicParsing
 ```
 
-网页端已通过 Chrome 无头浏览器的 DOM / 计算样式 / 事件检查（未生成截图）：初始化示例渲染、热门关键词与自定义关键词现场运行、自动回退与实时失败空状态、数据样本 / 清洗报告 / 诊断弹窗、趋势图模式切换与增删图例及悬停提示、平台筛选与排序、3 款并排对比、CSV / JSON 导出、1440 / 1024 / 768 / 390 四档宽度无页面级横向溢出。
+网页端已通过 Chrome 无头浏览器在 **Python 与 Node 双后端** 各 20 项检查（未生成截图）：手机 390px 初始化渲染、四平台按钮、未登录采集拦截并弹出登录弹窗、官方登录入口与 Cookie 保存校验（模拟 Cookie 校验结果写入 `localStorage` 并刷新后保持）、登录后智能模式任务与透明回退、演示模式无需登录、登录弹窗单列布局、360px 无横向溢出、无控制台错误；架构页已移除。
 
 > 验证偏好：以可复现的 DOM 计数、计算样式、接口返回、日志与退出码为准，不依赖截图；浏览器自动化可用无头 Chrome + CDP 完成。
 
@@ -647,7 +660,9 @@ Invoke-WebRequest http://127.0.0.1:8765/api/bootstrap -UseBasicParsing
 - **搜索页字段有限**：实时模式下，京东销量以评价数近似、淘宝 / 拼多多 / 抖音搜索页通常不含店铺评分；这些字段会显示 `—` 或带口径说明。少数字段缺失时评分模型按缺失规则计分。
 - **实时趋势需要时间积累**：`snapshot` 走势需要同一商品多日快照；首次实时运行只显示参考估算（`estimate`），前端与 `trend_note` 会明确标注。
 - **演示数据为合成样本**：`demo.py` 中的品牌、价格、销量、评分与店铺均为虚构；通用品类生成器会把关键词套入模板（例如 `一禾 空气净化器 轻享版 ...`），仅用于展示流程。
-- **默认仅本机访问**：Web 服务没有登录鉴权与 HTTPS，定位是本地演示工具；不要直接暴露到公网。
+- **Cookie 登录的边界**：网页端「平台登录」只保存用户自行登录后粘贴的 Cookie（浏览器 `localStorage`），不代登录、不破解加密参数、不绕过验证码。即使带 Cookie，云端服务器 IP 也可能触发平台风控而校验失败或回退演示数据；校验结果与失败原因会在登录卡片和采集诊断中如实显示。
+- **线上 Node 版不持久化**：Node 服务不保存 Cookie 与价格快照，实时商品走势使用参考估算（`estimate`）；Python 本地版仍支持 `data/price_history.json` 快照库。
+- **默认访问控制**：Python 版默认仅监听 `127.0.0.1`；Node 版监听 `0.0.0.0`，托管站点通过访问策略控制为仅自己可见。工具没有账号体系，请勿公开分享含 Cookie 的浏览器或链接。
 - **端口与 Windows 环境**：端口被占用会自动递增，请以终端打印的地址为准；已修复 Windows 下 `SO_REUSEADDR` 导致多进程共用端口的问题（使用 `SO_EXCLUSIVEADDRUSE` 并预探测）。
 - **未对真实登录态页面做端到端回归**：受当前环境限制，实时适配器尚未在带 Cookie 的真实登录页面中完成商品级解析验证；`tests/test_pricelens.py` 使用构造的页面片段验证解析器逻辑。
 
