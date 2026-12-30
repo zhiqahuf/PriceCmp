@@ -10,12 +10,14 @@
     jd: { label: '京东', color: '#E5484D', soft: '#FDECEC' },
     taobao: { label: '淘宝', color: '#E8872C', soft: '#FDF1E4' },
     pdd: { label: '拼多多', color: '#D6336C', soft: '#FBE9F0' },
+    douyin: { label: '抖音', color: '#2B3445', soft: '#ECEFF4' },
   };
 
   const THUMB = {
     jd: ['#FFE7E5', '#FFF3EE', '#D84545'],
     taobao: ['#FFEFD9', '#FFF8EE', '#D47C1F'],
     pdd: ['#FCE4EE', '#FFF2F7', '#C9366D'],
+    douyin: ['#E8ECF3', '#F5F7FA', '#2B3445'],
   };
 
   const ROLE_STYLE = {
@@ -97,7 +99,7 @@
     options: null,
     quickKeywords: QUICK_FALLBACK,
     keyword: '无线耳机',
-    selectedPlatforms: new Set(['jd', 'taobao', 'pdd']),
+    selectedPlatforms: new Set(['jd', 'taobao', 'pdd', 'douyin']),
     mode: 'auto',
     result: null,
     seriesMap: new Map(),
@@ -244,6 +246,7 @@
         { id: 'jd', label: '京东', color: '#E5484D' },
         { id: 'taobao', label: '淘宝', color: '#E8872C' },
         { id: 'pdd', label: '拼多多', color: '#D6336C' },
+        { id: 'douyin', label: '抖音', color: '#2B3445' },
       ],
       modes: [
         { id: 'auto', label: '智能', hint: '实时优先，被平台拦截时自动回退演示数据' },
@@ -310,7 +313,7 @@
     } catch (err) {
       state.options = defaultOptions();
       state.quickKeywords = QUICK_FALLBACK;
-      state.selectedPlatforms = new Set(['jd', 'taobao', 'pdd']);
+      state.selectedPlatforms = new Set(['jd', 'taobao', 'pdd', 'douyin']);
       state.mode = 'auto';
       state.keyword = '无线耳机';
       if (inputEl) inputEl.value = state.keyword;
@@ -1380,7 +1383,7 @@
         '<span class="stat-chip">脚本版本 <b>v' + esc(meta.version || '1.0.0') + '</b></span>' +
       '</div>' +
       '<div class="diag-list">' + (cards || '<div class="report-item"><span class="r-tag tag-warn">提示</span><div class="r-main">暂无采集诊断信息。</div></div>') + '</div>' +
-      '<p class="sample-explain" style="margin-top:12px">实时模式会并发请求各平台公开搜索页；若平台要求登录或触发风控（如京东 risk_handler、淘宝 x5sec、拼多多登录页），工具不会绕过验证，而是记录原因并按模式策略回退或跳过。可在合规前提下通过环境变量（<code>PRICELENS_JD_COOKIE</code> / <code>PRICELENS_TAOBAO_COOKIE</code> / <code>PRICELENS_PDD_COOKIE</code>）或 <code>--cookies</code> 文件提供登录态。</p>';
+      '<p class="sample-explain" style="margin-top:12px">实时模式会并发请求各平台公开搜索页；若平台要求登录或触发风控（如京东 risk_handler、淘宝 x5sec、拼多多登录页、抖音前端壳与接口签名校验），工具不会绕过验证，而是记录原因并按模式策略回退或跳过。可在合规前提下通过环境变量（<code>PRICELENS_JD_COOKIE</code> / <code>PRICELENS_TAOBAO_COOKIE</code> / <code>PRICELENS_PDD_COOKIE</code> / <code>PRICELENS_DOUYIN_COOKIE</code>）或 <code>--cookies</code> 文件提供登录态。</p>';
   }
 
   function renderSampleContent(result) {

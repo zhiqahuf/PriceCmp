@@ -31,6 +31,7 @@ ENV_COOKIE_KEYS = {
     "jd": "PRICELENS_JD_COOKIE",
     "taobao": "PRICELENS_TAOBAO_COOKIE",
     "pdd": "PRICELENS_PDD_COOKIE",
+    "douyin": "PRICELENS_DOUYIN_COOKIE",
 }
 
 LIVE_ERROR_MESSAGES = {
@@ -50,7 +51,7 @@ def _normalize_platforms(platforms: list[str] | tuple[str, ...] | None) -> list[
         if key and key in PLATFORM_META and key not in cleaned:
             cleaned.append(key)
     if not cleaned:
-        raise ValueError("至少需要选择一个有效平台（jd / taobao / pdd）")
+        raise ValueError("至少需要选择一个有效平台（jd / taobao / pdd / douyin）")
     return [p for p in PLATFORMS if p in cleaned]
 
 
@@ -69,6 +70,8 @@ def _normalize_cookie_map(raw: dict | None) -> dict[str, str]:
             canonical = "taobao"
         elif k in ("拼多多", "pinduoduo", "yangkeduo"):
             canonical = "pdd"
+        elif k in ("抖音", "抖音商城", "douyin", "haohuo"):
+            canonical = "douyin"
         if canonical and isinstance(value, str):
             out[canonical] = value.strip()
     return out

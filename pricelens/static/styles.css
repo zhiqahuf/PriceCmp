@@ -27,6 +27,8 @@
   --taobao-soft: #fdf1e4;
   --pdd: #d6336c;
   --pdd-soft: #fbe9f0;
+  --douyin: #2b3445;
+  --douyin-soft: #eceff4;
 
   --green: #0e9f6e;
   --green-soft: #e5f6ee;
@@ -545,6 +547,7 @@ svg.icon {
 .platform-toggles {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 

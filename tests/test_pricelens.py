@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import unittest
+from urllib.parse import quote
 
+from pricelens.adapters.douyin import parse_douyin_search_html
 from pricelens.adapters.jd import parse_jd_search_html
 from pricelens.adapters.pdd import parse_pdd_search_html
 from pricelens.adapters.taobao import parse_taobao_search_html
@@ -122,6 +125,46 @@ class AdapterParserTests(unittest.TestCase):
         self.assertEqual(item["sales"], "已拼10万+件")
         self.assertEqual(item["url"], "https://mobile.yangkeduo.com/goods.html?goods_id=66778899")
 
+    def test_parse_douyin_search_html(self) -> None:
+        html = (
+            '<script>window._ROUTER_DATA = {"data":{"goods_list":[{'
+            '"product_id":"3712345678901234567","goods_name":"测试抖音蓝牙耳机","price":5990,'
+            '"sales":12000,"shop_name":"测试抖音旗舰店"}],'
+            '"other":{"product_id":"3712345678901234567","goods_name":"测试抖音蓝牙耳机","price":5990}}};</script>'
+        )
+        items = parse_douyin_search_html(html)
+        self.assertEqual(len(items), 1)
+        item = items[0]
+        self.assertEqual(item["platform"], "douyin")
+        self.assertEqual(item["title"], "测试抖音蓝牙耳机")
+        self.assertEqual(item["item_id"], "3712345678901234567")
+        self.assertEqual(item["price"], 59.9)
+        self.assertEqual(item["shop"], "测试抖音旗舰店")
+        self.assertEqual(item["url"], "https://haohuo.jinritemai.com/views/product/item2?id=3712345678901234567")
+
+        # RENDER_DATA（URL 编码 JSON）同样可以解析；price_str 已是元，不做分换算
+        render = quote(
+            json.dumps(
+                {
+                    "goods": [
+                        {
+                            "promotion_id": "3799888777666555",
+                            "goods_title": "测试直播蓝牙耳机",
+                            "price_str": "¥99.00",
+                            "sold_count": 8000,
+                            "seller_name": "测试直播店",
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+            )
+        )
+        items2 = parse_douyin_search_html(f'<script id="RENDER_DATA" type="application/json">{render}</script>')
+        self.assertEqual(len(items2), 1)
+        self.assertEqual(items2[0]["item_id"], "3799888777666555")
+        self.assertEqual(items2[0]["price"], 99.0)
+        self.assertEqual(items2[0]["shop"], "测试直播店")
+
 
 class PipelineTests(unittest.TestCase):
     @classmethod
@@ -134,22 +177,22 @@ class PipelineTests(unittest.TestCase):
         meta = result["meta"]
         self.assertEqual(meta["mode_effective"], "demo")
         self.assertFalse(meta["is_live"])
-        self.assertEqual(meta["total_raw"], 27)
-        self.assertEqual(meta["total_clean"], 22)
+        self.assertEqual(meta["total_raw"], 35)
+        self.assertEqual(meta["total_clean"], 29)
         self.assertEqual(meta["invalid_removed"], 2)
-        self.assertEqual(meta["duplicates_removed"], 3)
+        self.assertEqual(meta["duplicates_removed"], 4)
         self.assertTrue(meta["has_data"])
         self.assertIn("演示数据", meta["data_notice"])
 
         statuses = {s["platform"]: s for s in result["adapter_status"]}
-        self.assertEqual([(p, statuses[p]["raw_count"], statuses[p]["clean_count"]) for p in ("jd", "taobao", "pdd")],
-                         [("jd", 10, 8), ("taobao", 8, 7), ("pdd", 9, 7)])
+        self.assertEqual([(p, statuses[p]["raw_count"], statuses[p]["clean_count"]) for p in ("jd", "taobao", "pdd", "douyin")],
+                         [("jd", 10, 8), ("taobao", 8, 7), ("pdd", 9, 7), ("douyin", 8, 7)])
         self.assertTrue(all(s["status"] == "demo" and s["origin"] == "demo" for s in result["adapter_status"]))
 
     def test_cleaning_report_and_raw_sample(self) -> None:
         report = self.earphones["clean_report"]
         self.assertEqual(len(report["invalid_records"]), 2)
-        self.assertEqual(len(report["duplicates"]), 3)
+        self.assertEqual(len(report["duplicates"]), 4)
         reasons = " ".join(d["reason"] for d in report["duplicates"])
         self.assertIn("商品 ID 重复", reasons)
         self.assertIn("标题归一化", reasons)
@@ -158,7 +201,7 @@ class PipelineTests(unittest.TestCase):
         self.assertGreater(report["changes"]["rating"], 0)
 
         raw_sample = self.earphones["raw_sample"]
-        self.assertEqual(len(raw_sample), 12)
+        self.assertEqual(len(raw_sample), 16)
         self.assertTrue(any(isinstance(item["price"], str) and "¥" in item["price"] or "￥" in item["price"] or "元" in item["price"] for item in raw_sample))
         self.assertTrue(any("%好评" in str(item["rating"]) or "万" in str(item["sales"]) for item in raw_sample))
 
@@ -182,6 +225,11 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(recs[0]["platform"], "pdd")
         self.assertAlmostEqual(recs[0]["price"], 59.9)
         self.assertAlmostEqual(recs[0]["value_score"], 78.1, places=1)
+        # 抖音加入后口碑之选来自抖音（极昼 Pods ¥139.00 性价比分 72.1 高于淘宝同款）
+        self.assertEqual(recs[2]["platform"], "douyin")
+        self.assertEqual(recs[2]["short_title"], "极昼 Pods")
+        self.assertAlmostEqual(recs[2]["price"], 139.0)
+        self.assertAlmostEqual(recs[2]["value_score"], 72.1, places=1)
         rec_ids = [r["product_id"] for r in recs]
         self.assertEqual(len(rec_ids), len(set(rec_ids)))
         model_keys = [p["model_key"].lower() for p in self.earphones["products"] if p["id"] in rec_ids]
@@ -192,8 +240,8 @@ class PipelineTests(unittest.TestCase):
     def test_trend_and_platform_stats(self) -> None:
         trend = self.earphones["price_trend"]
         self.assertEqual(len(trend["dates"]), 30)
-        self.assertEqual(len(trend["series"]), 22)
-        self.assertEqual(len(trend["platform_series"]), 3)
+        self.assertEqual(len(trend["series"]), 29)
+        self.assertEqual(len(trend["platform_series"]), 4)
         self.assertEqual(len(trend["default_series_ids"]), 3)
         self.assertTrue(all(len(s["values"]) == 30 for s in trend["series"]))
         self.assertTrue(all(len(s["values"]) == 30 for s in trend["platform_series"]))
@@ -202,30 +250,35 @@ class PipelineTests(unittest.TestCase):
 
         platforms = {row["platform"]: row for row in self.earphones["platform_comparison"]}
         self.assertEqual(platforms["pdd"]["count"], 7)
-        self.assertLess(platforms["pdd"]["avg_price"], platforms["jd"]["avg_price"])
+        self.assertEqual(platforms["douyin"]["count"], 7)
+        self.assertLess(platforms["pdd"]["avg_price"], platforms["douyin"]["avg_price"])
+        self.assertLess(platforms["douyin"]["avg_price"], platforms["jd"]["avg_price"])
         insights = " ".join(self.earphones["insights"])
         self.assertIn("拼多多", insights)
         self.assertIn("声屿 Air Pro", insights)
+        self.assertIn("抖音", insights)
 
     def test_csv_export(self) -> None:
         csv_text = build_csv_text(self.earphones)
         lines = csv_text.strip().splitlines()
-        self.assertEqual(len(lines), 1 + 22)
+        self.assertEqual(len(lines), 1 + 29)
         self.assertTrue(lines[0].startswith("排名,平台,商品名称"))
         self.assertIn("云雀 Lite", csv_text)
+        self.assertIn("抖音", csv_text)
 
     def test_generic_keyword_demo(self) -> None:
         result = self.keyboards
         meta = result["meta"]
-        self.assertEqual(meta["total_raw"], 23)
-        self.assertEqual(meta["total_clean"], 18)
+        self.assertEqual(meta["total_raw"], 30)
+        self.assertEqual(meta["total_clean"], 24)
         self.assertEqual(meta["invalid_removed"], 2)
-        self.assertEqual(meta["duplicates_removed"], 3)
-        self.assertEqual(len(result["products"]), 18)
+        self.assertEqual(meta["duplicates_removed"], 4)
+        self.assertEqual(len(result["products"]), 24)
+        self.assertEqual(len(result["platform_comparison"]), 4)
         self.assertTrue(all(row["count"] == 6 for row in result["platform_comparison"]))
         self.assertEqual(len(result["recommendations"]), 4)
         self.assertTrue(all("机械键盘" in p["title"] for p in result["products"]))
-        self.assertEqual(len(result["price_trend"]["series"]), 18)
+        self.assertEqual(len(result["price_trend"]["series"]), 24)
 
     def test_alternate_sort_value(self) -> None:
         result = collect("无线耳机", mode="demo", sort="value")
@@ -239,9 +292,10 @@ class PipelineTests(unittest.TestCase):
     def test_bootstrap_and_job_validation(self) -> None:
         boot = build_bootstrap()
         self.assertEqual(boot["example"]["keyword"], "无线耳机")
-        self.assertEqual(boot["example"]["result"]["meta"]["total_clean"], 22)
+        self.assertEqual(boot["example"]["result"]["meta"]["total_clean"], 29)
         self.assertEqual(len(boot["quick_keywords"]), 5)
         self.assertEqual(boot["options"]["default_mode"], "auto")
+        self.assertEqual([p["id"] for p in boot["options"]["platforms"]], ["jd", "taobao", "pdd", "douyin"])
 
         data, error = _validate_job_payload({"keyword": "  机械键盘  ", "platforms": ["pdd", "jd", "pdd"], "mode": "auto"})
         self.assertIsNone(error)
@@ -249,6 +303,10 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(data["platforms"], ["jd", "pdd"])
         self.assertEqual(data["limit"], 12)
         self.assertEqual(data["sort"], "price")
+
+        data, error = _validate_job_payload({"keyword": "无线耳机", "platforms": ["douyin", "jd"]})
+        self.assertIsNone(error)
+        self.assertEqual(data["platforms"], ["jd", "douyin"])
 
         self.assertIsNotNone(_validate_job_payload({"keyword": " ", "platforms": ["jd"]})[1])
         self.assertIsNotNone(_validate_job_payload({"keyword": "x" * 41, "platforms": ["jd"]})[1])

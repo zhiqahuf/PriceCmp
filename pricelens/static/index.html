@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>价镜 PriceLens · 电商价格采集与对比</title>
-  <meta name="description" content="价镜 PriceLens：跨京东、淘宝、拼多多采集商品价格，自动清洗去重、按价排序，并提供横向对比、价格趋势与性价比推荐。">
+  <meta name="description" content="价镜 PriceLens：跨京东、淘宝、拼多多、抖音采集商品价格，自动清洗去重、按价排序，并提供横向对比、价格趋势与性价比推荐。">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
@@ -31,7 +31,7 @@
     <section class="hero">
       <div class="hero-copy">
         <h1>一眼看清，什么值得买。</h1>
-        <p class="hero-sub">跨京东、淘宝、拼多多采集商品价格，自动清洗去重、按价排序，并标出真正值得买的那一个。</p>
+        <p class="hero-sub">跨京东、淘宝、拼多多、抖音采集商品价格，自动清洗去重、按价排序，并标出真正值得买的那一个。</p>
       </div>
 
       <div class="search-shell">
@@ -128,7 +128,7 @@
               <span class="flow-step">03</span>
               <span class="flow-ico" data-icon="plug"></span>
               <h3>平台适配器</h3>
-              <p class="flow-lead">京东 / 淘宝 / 拼多多 + 演示引擎</p>
+              <p class="flow-lead">京东 / 淘宝 / 拼多多 / 抖音 + 演示引擎</p>
               <ul>
                 <li>公开搜索页解析与结构容错</li>
                 <li>可选注入合规登录 Cookie</li>
@@ -164,7 +164,7 @@
         </div>
         <div class="arch-callout">
           <span class="callout-ico" data-icon="info"></span>
-          <p><b>核心约定：</b>网页上的“开始采集”不是前端假刷新，而是通过 <code>POST /api/jobs</code> 启动子进程运行 <code>python -m pricelens collect … --format json</code>，前端轮询真实日志与结果。初始化展示的示例同样来自演示模式预计算的完整载荷，包含 27 条原始数据与清洗后的 22 款商品。</p>
+          <p><b>核心约定：</b>网页上的“开始采集”不是前端假刷新，而是通过 <code>POST /api/jobs</code> 启动子进程运行 <code>python -m pricelens collect … --format json</code>，前端轮询真实日志与结果。初始化展示的示例同样来自演示模式预计算的完整载荷，包含 35 条原始数据与清洗后的 29 款商品。</p>
         </div>
       </section>
 
@@ -181,11 +181,11 @@
             </li>
             <li>
               <span class="step-no">2</span>
-              <div><h4>请求公开搜索页并解析</h4><p>京东 <code>search.jd.com/Search</code>、淘宝 <code>s.taobao.com/search</code>、拼多多移动搜索页；解析商品名、价格、销量/评价数、店铺、链接，缺失评分保留为空而不是编造。</p></div>
+              <div><h4>请求公开搜索页并解析</h4><p>京东 <code>search.jd.com/Search</code>、淘宝 <code>s.taobao.com/search</code>、拼多多移动搜索页、抖音商城 H5 搜索页（<code>haohuo.jinritemai.com/views/search/index</code>）；解析商品名、价格、销量/评价数、店铺、链接，缺失评分保留为空而不是编造。</p></div>
             </li>
             <li>
               <span class="step-no">3</span>
-              <div><h4>识别拦截并分类诊断</h4><p>登录跳转、risk_handler、x5sec、前端壳页面分别归类为 <code>blocked</code> 或 <code>empty</code>；记录 HTTP 状态、最终地址与合规建议，写入采集诊断。</p></div>
+              <div><h4>识别拦截并分类诊断</h4><p>登录跳转、risk_handler、x5sec、抖音前端壳 / 反爬 JS 挑战页分别归类为 <code>blocked</code> 或 <code>empty</code>；记录 HTTP 状态、最终地址与合规建议，写入采集诊断。</p></div>
             </li>
             <li>
               <span class="step-no">4</span>
@@ -326,6 +326,7 @@ analysis  = analyze(cleaned.products, sort=<span class="c-str">"price"</span>)
               <div class="vb-row"><span class="vb-name"><i style="background:#E5484D"></i>京东</span><div class="vb-track"><b style="width:86%;background:#E5484D"></b><em style="left:22%;border-color:#E5484D"></em></div></div>
               <div class="vb-row"><span class="vb-name"><i style="background:#E8872C"></i>淘宝</span><div class="vb-track"><b style="width:66%;background:#E8872C"></b><em style="left:45%;border-color:#E8872C"></em></div></div>
               <div class="vb-row"><span class="vb-name"><i style="background:#D6336C"></i>拼多多</span><div class="vb-track"><b style="width:38%;background:#D6336C"></b><em style="left:16%;border-color:#D6336C"></em></div></div>
+              <div class="vb-row"><span class="vb-name"><i style="background:#2B3445"></i>抖音</span><div class="vb-track"><b style="width:50%;background:#2B3445"></b><em style="left:22%;border-color:#2B3445"></em></div></div>
               <div class="vb-legend"><span><i class="vb-bar-key"></i>均价</span><span><i class="vb-line-key"></i>最低价</span></div>
             </div>
             <h3>平台与商品横向对比</h3>
@@ -341,7 +342,7 @@ analysis  = analyze(cleaned.products, sort=<span class="c-str">"price"</span>)
               </div>
               <div class="vr-side">
                 <div class="vr-mini" style="--c:#2F6FED"><i></i><span>低价优选</span><b>¥69.00</b></div>
-                <div class="vr-mini" style="--c:#6D55E8"><i></i><span>口碑之选</span><b>¥149.00</b></div>
+                <div class="vr-mini" style="--c:#6D55E8"><i></i><span>口碑之选</span><b>¥139.00</b></div>
                 <div class="vr-mini" style="--c:#C2700A"><i></i><span>销量爆款</span><b>¥99.00</b></div>
               </div>
             </div>
@@ -353,7 +354,7 @@ analysis  = analyze(cleaned.products, sort=<span class="c-str">"price"</span>)
               <div class="va-line"><span class="va-tag raw">原始</span><code>¥1,299.00</code><span class="va-arrow">→</span><code class="clean">1299.00</code></div>
               <div class="va-line"><span class="va-tag raw">原始</span><code>2.3万+人付款</code><span class="va-arrow">→</span><code class="clean">23000</code></div>
               <div class="va-line"><span class="va-tag raw">原始</span><code>98%好评</code><span class="va-arrow">→</span><code class="clean">4.9</code></div>
-              <div class="va-foot"><span><i class="va-dot warn"></i>剔除无效 2</span><span><i class="va-dot blue"></i>去重 3</span><span><i class="va-dot ok"></i>有效 22</span></div>
+              <div class="va-foot"><span><i class="va-dot warn"></i>剔除无效 2</span><span><i class="va-dot blue"></i>去重 4</span><span><i class="va-dot ok"></i>有效 29</span></div>
             </div>
             <h3>可审计的数据样本与诊断</h3>
             <p>原始脏数据样本、清洗前后计数、去重/剔除明细、适配器 HTTP 状态与合规建议一屏可查；演示数据始终带标记，不伪装成实时结果。</p>
@@ -371,7 +372,7 @@ analysis  = analyze(cleaned.products, sort=<span class="c-str">"price"</span>)
             <div class="tree-head">pricelens/</div>
             <pre>├── cli.py          <span>collect / batch / web 三个入口</span>
 ├── pipeline.py     <span>并发采集、回退、流水线编排</span>
-├── adapters/       <span>jd.py · taobao.py · pdd.py · base.py</span>
+├── adapters/       <span>jd.py · taobao.py · pdd.py · douyin.py · base.py</span>
 ├── demo.py         <span>内置样本与通用品类生成器</span>
 ├── cleaner.py      <span>字段规范化、校验、双层去重</span>
 ├── analyzer.py     <span>评分、推荐、平台对比、趋势</span>

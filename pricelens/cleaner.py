@@ -37,6 +37,11 @@ _TRACKING_PARAMS = {
     "from",
     "refer",
     "ref",
+    "modal_id",
+    "ug_source",
+    "enter_from",
+    "tt_from",
+    "share_token",
 }
 
 _TITLE_NOISE = (
@@ -44,6 +49,8 @@ _TITLE_NOISE = (
     "正品保证",
     "假一赔十",
     "百亿补贴",
+    "直播专享",
+    "直播间专享",
     "2026新款",
     "2026",
     "旗舰店",

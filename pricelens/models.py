@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PLATFORMS = ("jd", "taobao", "pdd")
+PLATFORMS = ("jd", "taobao", "pdd", "douyin")
 
 PLATFORM_META = {
     "jd": {
@@ -23,6 +23,12 @@ PLATFORM_META = {
         "color": "#D6336C",
         "soft": "#FBE9F0",
     },
+    "douyin": {
+        "label": "抖音",
+        "en": "Douyin",
+        "color": "#2B3445",
+        "soft": "#ECEFF4",
+    },
 }
 
 PLATFORM_ALIASES = {
@@ -38,6 +44,12 @@ PLATFORM_ALIASES = {
     "拼多多": "pdd",
     "pinduoduo": "pdd",
     "yangkeduo": "pdd",
+    "douyin": "douyin",
+    "抖音": "douyin",
+    "抖音商城": "douyin",
+    "抖音小店": "douyin",
+    "抖音电商": "douyin",
+    "haohuo": "douyin",
 }
 
 MODES = ("auto", "live", "demo")

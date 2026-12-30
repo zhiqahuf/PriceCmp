@@ -56,7 +56,7 @@ ROLE_COLORS = {
     "top_rated": VIOLET,
     "best_seller": AMBER,
 }
-PLATFORM_ANSI = {"jd": RED, "taobao": AMBER, "pdd": "\x1b[38;5;161m"}
+PLATFORM_ANSI = {"jd": RED, "taobao": AMBER, "pdd": "\x1b[38;5;161m", "douyin": "\x1b[38;5;60m"}
 
 STATUS_LABELS = {
     "live_ok": "实时成功",
@@ -459,7 +459,7 @@ def _parse_platforms(raw: str) -> list[str]:
     if text in ("", "all", "*"):
         return list(PLATFORMS)
     parts = [part for part in re.split(r"[\s,，/]+", text) if part]
-    alias = {"京东": "jd", "淘宝": "taobao", "天猫": "taobao", "拼多多": "pdd"}
+    alias = {"京东": "jd", "淘宝": "taobao", "天猫": "taobao", "拼多多": "pdd", "抖音": "douyin", "抖音商城": "douyin"}
     normalized: list[str] = []
     unknown: list[str] = []
     for part in parts:
@@ -470,7 +470,7 @@ def _parse_platforms(raw: str) -> list[str]:
         else:
             unknown.append(part)
     if unknown:
-        raise ValueError(f"不支持的平台：{'、'.join(unknown)}（可选：jd、taobao、pdd）")
+        raise ValueError(f"不支持的平台：{'、'.join(unknown)}（可选：jd、taobao、pdd、douyin）")
     if not normalized:
         raise ValueError("至少需要选择一个平台")
     return [p for p in PLATFORMS if p in normalized]
@@ -719,7 +719,7 @@ def cmd_web(args: argparse.Namespace) -> int:
 
 
 def _add_collect_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--platforms", default="jd,taobao,pdd", metavar="LIST", help="平台列表，逗号分隔：jd,taobao,pdd（默认全部）")
+    parser.add_argument("--platforms", default="jd,taobao,pdd,douyin", metavar="LIST", help="平台列表，逗号分隔：jd,taobao,pdd,douyin（默认全部）")
     parser.add_argument("--mode", choices=list(MODES), default="auto", help="采集模式：auto 实时优先并自动回退（默认）；live 仅实时；demo 仅演示数据")
     parser.add_argument("--limit", type=int, default=12, help="每个平台最多采集的原始记录数（默认 12）")
     parser.add_argument("--pages", type=int, default=1, help="实时模式每个平台的翻页数（默认 1）")
@@ -741,7 +741,7 @@ def build_parser() -> argparse.ArgumentParser:
         "  python -m pricelens web --port 8765\n"
         "\n"
         "数据来源说明：\n"
-        "  auto（默认）会先并发请求京东/淘宝/拼多多公开搜索页；被登录/风控拦截时自动回退为内置演示数据，\n"
+        "  auto（默认）会先并发请求京东/淘宝/拼多多/抖音公开搜索页；被登录/风控拦截时自动回退为内置演示数据，\n"
         "  并在报告、JSON 与网页中明确标记，不把演示数据伪装成实时结果。"
     )
     parser = argparse.ArgumentParser(

@@ -17,7 +17,7 @@ from .models import PLATFORM_META, PLATFORMS
 from .utils import now_iso, platform_search_url, stable_int
 
 # ---------------------------------------------------------------------------
-# 精选样本：无线耳机（22 款有效商品 + 3 条重复 + 2 条无效 = 27 条原始记录）
+# 精选样本：无线耳机（29 款有效商品 + 4 条重复 + 2 条无效 = 35 条原始记录）
 # ---------------------------------------------------------------------------
 
 _EARPHONE_BLUEPRINTS = [
@@ -68,6 +68,21 @@ _EARPHONE_BLUEPRINTS = [
      "shop": "极昼数码旗舰店", "title": "极昼 Air 真无线蓝牙耳机 通话降噪 小巧便携 学生党"},
     {"platform": "pdd", "brand": "云雀", "model": "Open", "price": 109, "list_price": 169, "sales": 64000, "rating": 4.6, "at_low": False,
      "shop": "云雀运动官方店", "title": "云雀 Open 挂耳式蓝牙耳机 不入耳 运动跑步 2026 新款"},
+    # ---- 抖音（7 款有效） ----
+    {"platform": "douyin", "brand": "声屿", "model": "Air Pro", "price": 279, "list_price": 399, "sales": 26000, "rating": 4.8, "at_low": False,
+     "shop": "声屿抖音官方旗舰店", "title": "声屿 Air Pro 主动降噪蓝牙耳机 50dB 深度降噪 蓝牙5.4 直播专享"},
+    {"platform": "douyin", "brand": "极昼", "model": "Pods", "price": 139, "list_price": 199, "sales": 42000, "rating": 4.9, "at_low": True,
+     "shop": "极昼影音抖音旗舰店", "title": "极昼 Pods 真无线蓝牙耳机 入耳式 游戏模式 低延迟 50ms 官方旗舰"},
+    {"platform": "douyin", "brand": "云雀", "model": "Clip", "price": 149, "list_price": 219, "sales": 47000, "rating": 4.7, "at_low": False,
+     "shop": "云雀数码抖音旗舰店", "title": "云雀 Clip 耳夹式蓝牙耳机 开放不入耳 久戴不痛 2026 新款"},
+    {"platform": "douyin", "brand": "墨羽", "model": "Buds S", "price": 109, "list_price": 169, "sales": 105000, "rating": 4.6, "at_low": False,
+     "shop": "墨羽数码抖音旗舰店", "title": "墨羽 Buds S 真无线蓝牙耳机 半入耳式 通话降噪 低延迟 学生党"},
+    {"platform": "douyin", "brand": "听澜", "model": "Bass", "price": 89, "list_price": 129, "sales": 61000, "rating": 4.5, "at_low": False,
+     "shop": "听澜音频抖音旗舰店", "title": "听澜 Bass 重低音蓝牙耳机 入耳式 运动降噪 长续航"},
+    {"platform": "douyin", "brand": "拾光", "model": "Retro", "price": 179, "list_price": 259, "sales": 15000, "rating": 4.7, "at_low": False,
+     "shop": "拾光造物抖音旗舰店", "title": "拾光 Retro 复古头戴式蓝牙耳机 潮流穿搭 无线降噪"},
+    {"platform": "douyin", "brand": "青禾", "model": "mini", "price": 55.9, "list_price": 99, "sales": 150000, "rating": 4.4, "at_low": True,
+     "shop": "青禾生活抖音旗舰店", "title": "青禾 mini 睡眠蓝牙耳机 侧睡不压耳 隐形迷你 超小 2026 新款"},
 ]
 
 # ---------------------------------------------------------------------------
@@ -173,13 +188,14 @@ _PROFILES = [
     },
 ]
 
-_PLATFORM_PRICE_FACTOR = {"jd": 1.0, "taobao": 0.98, "pdd": 0.88}
-_PLATFORM_RATING_ADJ = {"jd": 0.15, "taobao": 0.05, "pdd": -0.1}
-_PLATFORM_SALES_FACTOR = {"jd": 0.95, "taobao": 0.8, "pdd": 1.55}
+_PLATFORM_PRICE_FACTOR = {"jd": 1.0, "taobao": 0.98, "pdd": 0.88, "douyin": 0.93}
+_PLATFORM_RATING_ADJ = {"jd": 0.15, "taobao": 0.05, "pdd": -0.1, "douyin": 0.0}
+_PLATFORM_SALES_FACTOR = {"jd": 0.95, "taobao": 0.8, "pdd": 1.55, "douyin": 1.2}
 _SHOP_SUFFIXES = {
     "jd": ["京东自营旗舰店", "官方旗舰店", "数码专营店"],
     "taobao": ["官方旗舰店", "旗舰店", "品牌集合店"],
     "pdd": ["官方旗舰店", "百亿补贴店", "品牌旗舰店"],
+    "douyin": ["官方旗舰店", "抖音旗舰店", "直播优选店"],
 }
 _GENERIC_BRANDS = ["一禾", "山岚", "日和", "简物", "青禾", "拾光"]
 _GENERIC_MODELS = ["轻享款", "Pro 升级版", "Max 旗舰款", "Air 便携款", "Plus 增强款", "2026 新款", "礼盒装"]
@@ -189,6 +205,7 @@ _ASSIGNMENTS = {
     "jd": [0, 1, 2, 3, 4, 5],
     "taobao": [0, 1, 2, 3, 4, 6],
     "pdd": [0, 1, 2, 3, 5, 6],
+    "douyin": [0, 1, 2, 4, 5, 6],
 }
 
 
@@ -210,6 +227,8 @@ def _native_id(platform: str, seed_text: str) -> str:
         return "100" + str(h % 10**9).zfill(9)
     if platform == "taobao":
         return "7" + str(h % 10**11).zfill(11)
+    if platform == "douyin":
+        return "37" + str(h % 10**12).zfill(12)
     return "6" + str(h % 10**8).zfill(8)
 
 
@@ -223,9 +242,11 @@ def _dirty_price(price: float, rng: random.Random) -> str:
     return rng.choice(options)
 
 
-def _dirty_sales(sales: int, rng: random.Random) -> str:
+def _dirty_sales(sales: int, rng: random.Random, platform: str = "") -> str:
     if sales >= 10000:
         text = f"{sales / 10000:.1f}万+".replace(".0万", "万")
+        if platform == "douyin":
+            return rng.choice([text, text + "人付款", "已售" + text + "件"])
         return rng.choice([text, text + "人付款", "已拼" + text + "件"])
     if sales >= 1000:
         return rng.choice([f"{sales}+", f"{sales}+人付款", f"{sales}人付款"])
@@ -260,7 +281,7 @@ def _make_raw(
         "title": title,
         "price": _dirty_price(price, rng),
         "original_price": (f"¥{list_price:,.0f}" if list_price else None),
-        "sales": _dirty_sales(sales, rng),
+        "sales": _dirty_sales(sales, rng, platform),
         "rating": (_dirty_rating(rating, rng) if rating is not None else None),
         "shop": shop,
         "url": platform_search_url(platform, url_query),
@@ -372,6 +393,16 @@ def _build_curated(keyword: str) -> dict[str, list[dict]]:
         "fetched_at": now_iso(),
     }
     by_platform["pdd"].extend([pdd_dup, pdd_invalid])
+
+    # 抖音：同商品重复上架（不同 item_id，标题带“直播专享”前缀，价格带“直播价”字样）
+    dy_target = next(r for r in by_platform["douyin"] if "墨羽 Buds S" in r["title"])
+    dy_dup = copy.deepcopy(dy_target)
+    dy_dup["item_id"] = _native_id("douyin", f"{keyword}|dup-dy-buds")
+    dy_dup["title"] = "【直播专享】" + dy_target["title"]
+    dy_dup["price"] = "直播价 ¥109.00"
+    dy_dup["sales"] = "10.5万+"
+    dy_dup["rating"] = "92%好评"
+    by_platform["douyin"].append(dy_dup)
     return by_platform
 
 
@@ -461,9 +492,13 @@ def _build_generated(keyword: str) -> dict[str, list[dict]]:
             dup["item_id"] = _native_id("taobao", f"{keyword}|dup|{dup['title']}")
             dup["title"] = dup["title"] + " 官方正品 包邮"
             dup["price"] = f"券后价 ¥{_parse_raw_price_for_dup(dup['price']):.2f}"
-        else:
+        elif platform == "pdd":
             dup["title"] = " " + dup["title"].replace(" ", "  ", 1) + " "
             dup["price"] = f"{_parse_raw_price_for_dup(dup['price']):.2f}元"
+        else:
+            # 抖音：同商品 ID 重复上架，标题带“直播专享”前缀、价格带“直播价”字样
+            dup["title"] = "【直播专享】" + dup["title"]
+            dup["price"] = f"直播价 ¥{_parse_raw_price_for_dup(dup['price']):.2f}"
         records.append(dup)
 
     # 注入 2 条无效记录：无效报价 + 标题缺失

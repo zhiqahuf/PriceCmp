@@ -101,6 +101,8 @@ def platform_search_url(platform: str, keyword: str) -> str:
         return f"https://s.taobao.com/search?q={kw}"
     if platform == "pdd":
         return f"https://mobile.yangkeduo.com/search_result.html?search_key={kw}"
+    if platform == "douyin":
+        return f"https://www.douyin.com/search/{kw}?type=general"
     return "https://www.baidu.com/s?wd=" + kw
 
 

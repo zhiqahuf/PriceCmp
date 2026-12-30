@@ -4,7 +4,7 @@
   GET  /                      演示网页
   GET  /static/<file>         静态资源
   GET  /api/health            健康检查
-  GET  /api/bootstrap         初始化示例（内置 27 条原始 → 22 款结果的完整载荷）
+  GET  /api/bootstrap         初始化示例（内置 35 条原始 → 29 款结果的完整载荷）
   POST /api/jobs              现场运行采集脚本（子进程执行 `python -m pricelens collect ... --format json`）
   GET  /api/jobs/<id>?since=N 轮询任务日志与结果（增量返回日志）
 """
