@@ -385,6 +385,12 @@
     return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
+  function normalizeCookieText(text) {
+    let value = String(text == null ? '' : text).trim();
+    value = value.replace(/^cookie\s*:\s*/i, '');
+    return value.replace(/\r?\n+/g, ' ').replace(/\s{2,}/g, ' ').replace(/;\s*/g, '; ').replace(/;\s*$/, '').trim();
+  }
+
   function renderLoginContent() {
     const platforms = (state.options && state.options.platforms) || defaultOptions().platforms;
     const cards = platforms.map((p) => {
@@ -396,9 +402,14 @@
         else if (entry.valid === false) stateHtml = '<span class="login-state is-warn">已保存 · 校验未通过</span>';
         else stateHtml = '<span class="login-state">已保存 · 待验证</span>';
       }
+      let msgHtml = '';
+      if (saved && entry.message) {
+        const cls = entry.valid === true ? ' is-ok' : entry.valid === false ? ' is-warn' : '';
+        const prefix = entry.valid === true ? '验证通过：' : entry.valid === false ? '验证未通过：' : '';
+        msgHtml = '<div class="login-msg' + cls + '">' + prefix + esc(entry.message) + '</div>';
+      }
       const meta = saved
-        ? '<div class="login-meta">Cookie 长度 ' + entry.cookie.length + (entry.updated_at ? ' · ' + esc(entry.updated_at) : '') + '</div>' +
-          (entry.message ? '<div class="login-msg' + (entry.valid === false ? ' is-warn' : '') + '">' + esc(entry.message) + '</div>' : '')
+        ? '<div class="login-meta">Cookie 长度 ' + entry.cookie.length + (entry.updated_at ? ' · ' + esc(entry.updated_at) : '') + '</div>' + msgHtml
         : '';
       return '<section class="login-card" data-platform="' + esc(p.id) + '" style="--p-color:' + esc(p.color) + '">' +
         '<div class="login-card-head">' +
@@ -409,9 +420,10 @@
           '<a class="btn btn-ghost btn-sm" href="' + esc(LOGIN_URLS[p.id] || '#') + '" target="_blank" rel="noopener noreferrer">' + icon('external') + '打开官方登录页</a>' +
           (saved ? '<button type="button" class="btn btn-ghost btn-sm" data-action="login-clear" data-platform="' + esc(p.id) + '">退出登录</button>' : '') +
         '</div>' +
-        '<textarea class="cookie-input" rows="2" placeholder="登录后从浏览器复制 Cookie 粘贴到这里" aria-label="' + esc(p.label) + ' Cookie" spellcheck="false" autocomplete="off"></textarea>' +
+        '<textarea class="cookie-input" rows="2" placeholder="粘贴 Cookie（支持带 Cookie: 前缀或换行）" aria-label="' + esc(p.label) + ' Cookie" spellcheck="false" autocomplete="off"></textarea>' +
         '<div class="login-actions">' +
           '<button type="button" class="btn btn-dark btn-sm" data-action="login-save" data-platform="' + esc(p.id) + '">保存并验证</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-action="login-paste" data-platform="' + esc(p.id) + '">从剪贴板粘贴</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" data-action="login-validate" data-platform="' + esc(p.id) + '">仅验证</button>' +
         '</div>' +
         meta +
@@ -419,8 +431,13 @@
     }).join('');
     return {
       title: '平台登录',
-      subtitle: '在官方页面登录后复制 Cookie，粘贴保存即可使用实时采集',
-      body: '<div class="login-list">' + cards + '</div>' +
+      subtitle: '官方页面登录 → 复制 Cookie → 粘贴并保存',
+      body: '<ol class="login-steps">' +
+          '<li><b>打开登录页</b><span>在官方页面完成登录</span></li>' +
+          '<li><b>复制 Cookie</b><span>请求头 cookie 值，可带 Cookie: 前缀</span></li>' +
+          '<li><b>粘贴并验证</b><span>支持一键读取剪贴板，保存后自动用于实时采集</span></li>' +
+        '</ol>' +
+        '<div class="login-list">' + cards + '</div>' +
         '<p class="login-note">Cookie 仅保存在本机浏览器，采集与验证时随请求发送给本服务使用，服务端不会保存。</p>',
       size: 'wide',
     };
@@ -460,6 +477,32 @@
     const platform = btn.dataset.platform;
     const card = btn.closest('.login-card');
     const textarea = card ? $('.cookie-input', card) : null;
+    if (action === 'login-paste') {
+      const clipboard = navigator.clipboard;
+      if (!clipboard || typeof clipboard.readText !== 'function') {
+        showToast('当前浏览器不支持读取剪贴板，请长按输入框手动粘贴', 'warn');
+        if (textarea) textarea.focus();
+        return;
+      }
+      try {
+        const text = normalizeCookieText(await clipboard.readText());
+        if (!text) {
+          showToast('剪贴板为空或不是 Cookie 文本', 'warn');
+          if (textarea) textarea.focus();
+          return;
+        }
+        if (textarea) {
+          textarea.value = text;
+          textarea.focus();
+          textarea.setSelectionRange(text.length, text.length);
+        }
+        showToast('已粘贴 Cookie，点击「保存并验证」', 'ok');
+      } catch (err) {
+        showToast('无法读取剪贴板，请长按输入框手动粘贴', 'warn');
+        if (textarea) textarea.focus();
+      }
+      return;
+    }
     if (action === 'login-clear') {
       delete state.cookies[platform];
       persistCookies();
@@ -469,7 +512,7 @@
       return;
     }
     const stored = state.cookies[platform] && state.cookies[platform].cookie ? state.cookies[platform].cookie : '';
-    const typed = textarea ? textarea.value.trim() : '';
+    const typed = normalizeCookieText(textarea ? textarea.value : '');
     const cookie = typed || stored;
     if (!cookie) {
       showToast('请先粘贴 ' + platformLabel(platform) + ' Cookie', 'warn');
@@ -2211,7 +2254,7 @@
       const actionBtn = e.target.closest('[data-action]');
       if (actionBtn) {
         const action = actionBtn.dataset.action;
-        if (action === 'login-save' || action === 'login-validate' || action === 'login-clear') {
+        if (action === 'login-save' || action === 'login-validate' || action === 'login-clear' || action === 'login-paste') {
           e.preventDefault();
           handleLoginAction(actionBtn, action);
         }

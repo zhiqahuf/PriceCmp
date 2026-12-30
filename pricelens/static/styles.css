@@ -5342,6 +5342,39 @@ svg.icon {
   color: #fff;
 }
 
+.login-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: login-step;
+}
+
+.login-steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(21, 23, 26, 0.035);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.login-steps li b {
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.login-steps li b::before {
+  counter-increment: login-step;
+  content: counter(login-step) ". ";
+  color: var(--accent-strong);
+}
+
 .login-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5457,6 +5490,10 @@ svg.icon {
   color: #b45309;
 }
 
+.login-msg.is-ok {
+  color: var(--green);
+}
+
 .login-note {
   margin: 12px 2px 0;
   font-size: 12px;
@@ -5503,6 +5540,23 @@ body {
 
   .login-list {
     grid-template-columns: 1fr;
+  }
+
+  .login-steps {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .login-steps li {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    padding: 7px 10px;
+  }
+
+  .login-steps li span {
+    color: var(--ink-3);
+    font-size: 11.5px;
   }
 
   .results {

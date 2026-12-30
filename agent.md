@@ -8,7 +8,7 @@
 - **定位**：电商商品价格自动化采集与对比个人工具，包含零依赖 CLI（`collect` / `batch` / `web`）、手机优先单页前端（含四平台登录）、以及可部署到站点托管的 Node.js 20 单服务版。
 - **技术栈**：Python 3.10+ 标准库；Node.js ≥ 20 标准库（`server/`，零第三方依赖）；前端原生 HTML / CSS / JS + 手写 SVG 图表（无构建、无 CDN、CSP `script-src 'self'`）。
 - **测试**：`tests/test_pricelens.py`（18 个 Python `unittest`）+ `server/test/server.test.mjs`（5 个 `node:test`），均不联网。
-- **登录**：右上角「平台登录」→ 官方登录页自行登录 → 粘贴 Cookie 保存并校验（`POST /api/auth/validate`）；Cookie 存浏览器 `localStorage`，服务端不保存；实时采集（智能/实时）至少需登录一个平台，演示模式无需登录。
+- **登录**：右上角「平台登录」→ 官方登录页自行登录 → 复制 Cookie → 粘贴（支持「从剪贴板粘贴」一键读取，`normalizeCookieText` 去除 `Cookie:` 前缀并规范化）→ 保存并校验（`POST /api/auth/validate`）；Cookie 存浏览器 `localStorage`，服务端不保存；实时采集（智能/实时）至少需登录一个平台，演示模式无需登录。纯网页无法自动读取官方域名的 HttpOnly Cookie，因此不提供自动获取。
 - **默认目录**：仓库根目录下的 `pricelens/` 为代码包，`pricelens/static/` 为网页静态资源，`data/` 与 `reports/` 是运行产物（已 `.gitignore`）。
 - **重要事实**：当前普通网络环境下京东 / 淘宝 / 拼多多 / 抖音实时搜索均会被登录或风控拦截（抖音商城 H5 搜索页仅返回前端渲染壳，抖音站内搜索页返回反爬 JS 挑战页）；默认 `auto` 模式会回退到内置演示数据并明确标记。不要试图绕过验证码、签名或风控；不要把演示数据伪装成实时结果。
 
@@ -111,7 +111,7 @@ node --test server/test/server.test.mjs
 - 趋势图在 `paintTrendChart()`：SVG `viewBox` 宽度动态取容器像素宽（300–900），高度 252（窄屏）/ 318，**不要再硬编码 760 宽**，否则移动端 11px 坐标文字会被等比缩小到不可读。窗口 resize 有 180ms 防抖重绘；悬停使用透明 `#trend-hover-capture` 与 `#trend-tooltip`。
 - 图例最多 4 个商品；`trendSelected` 初始取 `price_trend.default_series_ids`（3 个）；「平台均价」模式使用平台品牌色。
 - `renderTableSection()` 每次过滤 / 排序 / 展开都会替换 `#table-section` 的 `outerHTML`；勾选对比只就地更新 `.is-selected` / `aria-checked` 与底部 dock。
-- 弹窗统一走 `showModalContent()` / `refreshModal()`；弹窗类型：`sample`（`raw / clean / diagnose` 三个 tab）、`compare`（依赖 `state.compareIds` 2–3 个）、`model`、`login`（平台登录）。登录卡片按钮的 `data-action` 为 `login-save` / `login-validate` / `login-clear`，在 `#modal-root` 上委托处理。
+- 弹窗统一走 `showModalContent()` / `refreshModal()`；弹窗类型：`sample`（`raw / clean / diagnose` 三个 tab）、`compare`（依赖 `state.compareIds` 2–3 个）、`model`、`login`（平台登录）。登录卡片按钮的 `data-action` 为 `login-save` / `login-paste` / `login-validate` / `login-clear`，在 `#modal-root` 上委托处理；粘贴逻辑见 `handleLoginAction` 与 `normalizeCookieText`，Clipboard API 不可用或拒绝时回退为提示手动粘贴。
 - 导出 CSV 的列顺序在 `app.js::CSV_HEADERS` 与 `exporter.CSV_COLUMNS` 两边保持一致；CSV 带 BOM，JSON 用 `JSON.stringify(result, null, 2)`。
 - 改样式时优先复用 `:root` 变量和现有类；新增交互后同步检查手机端布局（`styles.css` 末尾有「个人工具 · 平台登录与手机优先样式」，断点 820 / 640）。架构说明页已删除，不要再加回长说明文案。
 
